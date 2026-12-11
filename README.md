@@ -4,16 +4,16 @@
 
 [English below](#english)
 
-| Перевірка антени | Про прилад |
-|---|---|
-| ![Перевірка антени](docs/screens/check.png) | ![Про прилад](docs/screens/about.png) |
+| Перевірка антени | Таблиця каналів | Про прилад |
+|---|---|---|
+| ![Перевірка антени](docs/screens/check.png) | ![Таблиця каналів](docs/screens/channels.png) | ![Про прилад](docs/screens/about.png) |
 
 *Знімки з симулятора, дані антени штучні.*
 
 ## Що вміє
 
-- **Перевірка антени:** найкраща частота, КСХ, де антена працює, графік.
-- **Канали:** таблиці 5.8 ГГц і 1.2 ГГц.
+- **Перевірка антени:** найкраща частота, КСХ, де антена працює, графік. Підказка «КОРОТШЕ / ДОВШЕ на N%»: наскільки обрізати або наростити антену (її можна вимкнути в налаштуваннях, пункт «Обрізання»).
+- **Канали:** таблиця 5.8 ГГц (A, B, E, F, R, L, X) і набір 1.2 ГГц, колір за КСХ.
 - **Калібрування порту 1** (OPEN, SHORT, LOAD) з підказками.
 - **Свої діапазони**, мова і вибраний діапазон зберігаються після вимкнення.
 - Звичайний екран VNA залишається (пункт «Екран VNA»).
@@ -50,7 +50,7 @@ make -C fw
 
 ## English
 
-Firmware for the **LiteVNA 64** made for quick FPV antenna checks: best frequency and SWR, usable ranges, a graph, 5.8 / 1.2 GHz channel tables and a guided port 1 calibration. Ukrainian by default, English in Settings. The ordinary VNA screen is still there.
+Firmware for the **LiteVNA 64** made for quick FPV antenna checks: best frequency and SWR, usable ranges, a graph, a "shorten / lengthen by N%" hint, 5.8 GHz (A, B, E, F, R, L, X) and 1.2 GHz channel tables and a guided port 1 calibration. Ukrainian by default, English in Settings. The ordinary VNA screen is still there.
 
 Only for the LiteVNA 64 (tested on one unit, hardware revision 2). **No warranty; flash at your own risk.** Saving writes to flash and may erase the stock firmware's calibration. Not affiliated with Zeenko, AetherSDR or HamRadioDude. Build with `make -C fw`, flash `fw/mafiavna64.bin` with a NanoVNA V2 protocol flasher.
 
