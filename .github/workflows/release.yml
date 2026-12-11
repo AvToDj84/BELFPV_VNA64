@@ -1,0 +1,57 @@
+name: Release
+
+# Pushing a tag like v0.1.1 builds the firmware and publishes a GitHub Release.
+# A tag with a dash (v0.1.1-test) is published as a pre-release.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+env:
+  TOOLCHAIN_URL: https://developer.arm.com/-/media/Files/downloads/gnu/15.2.rel1/binrel/arm-gnu-toolchain-15.2.rel1-x86_64-arm-none-eabi.tar.xz
+  TOOLCHAIN_SHA256: 597893282ac8c6ab1a4073977f2362990184599643b4c5ee34870a8215783a16
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0          # the version on the screen comes from "git describe --tags"
+
+      - name: Install the Arm GNU Toolchain
+        run: |
+          curl -fsSL "$TOOLCHAIN_URL" -o toolchain.tar.xz
+          echo "$TOOLCHAIN_SHA256  toolchain.tar.xz" | sha256sum -c -
+          mkdir -p "$HOME/toolchain"
+          tar -xJf toolchain.tar.xz -C "$HOME/toolchain" --strip-components=1
+          echo "$HOME/toolchain/bin" >> "$GITHUB_PATH"
+
+      - name: Build
+        run: |
+          arm-none-eabi-gcc --version | head -1
+          make -C fw
+          arm-none-eabi-size fw/mafiavna64.elf
+
+      - name: Check the version inside the image
+        run: |
+          # fails the release unless the image carries exactly the tag name
+          grep -aqF "MafiaVNA64 ${GITHUB_REF_NAME} " fw/mafiavna64.bin \
+            || { echo "tag ${GITHUB_REF_NAME} not found in the image (dirty tree or wrong checkout?)"; exit 1; }
+
+      - name: Name the files
+        run: |
+          cp fw/mafiavna64.bin "mafiavna64-${GITHUB_REF_NAME}.bin"
+          sha256sum "mafiavna64-${GITHUB_REF_NAME}.bin" > "mafiavna64-${GITHUB_REF_NAME}.bin.sha256"
+
+      - name: Publish the Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          flags=""
+          case "$GITHUB_REF_NAME" in *-*) flags="--prerelease";; esac
+          gh release create "$GITHUB_REF_NAME" $flags --verify-tag --generate-notes \
+            --title "MafiaVNA64 ${GITHUB_REF_NAME}" \
+            "mafiavna64-${GITHUB_REF_NAME}.bin" "mafiavna64-${GITHUB_REF_NAME}.bin.sha256"
