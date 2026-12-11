@@ -21,7 +21,7 @@ int dt_store_load(void *p, int n);
 /* Ranges in MHz: everything the device can do, slices of it, and three of the user's own.
  * { 0, 6300 } is the whole device range (50 kHz - 6.3 GHz). */
 typedef struct { uint16_t lo, hi; } mhz_t;
-static const mhz_t preset[] = { { 0, 6300 }, { 50, 500 }, { 500, 1000 }, { 1000, 2000 }, { 2000, 3000 }, { 3000, 4000 }, { 4000, 5000 }, { 5000, 6300 } };
+static const mhz_t preset[] = { { 0, 6300 }, { 50, 500 }, { 500, 1000 }, { 1000, 2000 }, { 2000, 3000 }, { 3000, 4000 }, { 4000, 5000 }, { 4900, 6300 } };
 #define NPRE ((int)(sizeof preset / sizeof preset[0]))
 #define NCUST 3
 #define NR (NPRE + NCUST)
@@ -30,17 +30,19 @@ static mhz_t custom[NCUST], zoom, edit;
 static uint8_t range_i, zoom_from, edit_i, edit_field, chan_i, edit_key, edit_fresh, edit_bad;
 
 /* video channels, MHz: the common 5.8 GHz table and the usual 1.2 GHz set */
-static const uint16_t ch58[6][8] = {
+#define NB58 7
+static const uint16_t ch58[NB58][8] = {
     { 5865, 5845, 5825, 5805, 5785, 5765, 5745, 5725 },   /* A */
     { 5733, 5752, 5771, 5790, 5809, 5828, 5847, 5866 },   /* B */
     { 5705, 5685, 5665, 5645, 5885, 5905, 5925, 5945 },   /* E */
     { 5740, 5760, 5780, 5800, 5820, 5840, 5860, 5880 },   /* F */
     { 5658, 5695, 5732, 5769, 5806, 5843, 5880, 5917 },   /* R */
     { 5362, 5399, 5436, 5473, 5510, 5547, 5584, 5621 },   /* L */
+    { 4990, 5020, 5050, 5080, 5110, 5140, 5170, 5200 },   /* X */
 };
-static const char ch58_name[6][2] = { "A", "B", "E", "F", "R", "L" };
+static const char ch58_name[NB58][2] = { "A", "B", "E", "F", "R", "L", "X" };
 static const uint16_t ch12[1][8] = { { 1080, 1120, 1160, 1200, 1240, 1280, 1320, 1360 } };
-static const mhz_t chan_range[2] = { { 5300, 6000 }, { 1050, 1390 } };
+static const mhz_t chan_range[2] = { { 4950, 6000 }, { 1050, 1390 } };
 
 enum { V_MENU, V_CHECK, V_CHAN, V_RANGES, V_EDIT, V_CAL, V_CALDONE, V_SET, V_SAVEASK, V_ABOUT };
 #ifndef GIT_VERSION                          /* the host simulator */
@@ -479,7 +481,7 @@ static void draw_check(void)
         dt_hline(0, y + ROW_H - 2, DT_W, 1, C->rule);
     }
     if (!R.n) y += 4;
-    uint16_t f = best_channel(ch58, 6, &row, &col, &s), f2 = best_channel(ch12, 1, &row2, &col2, &s2);
+    uint16_t f = best_channel(ch58, NB58, &row, &col, &s), f2 = best_channel(ch12, 1, &row2, &col2, &s2);
     if (f2 && s2 < (f ? s : INFINITY)) { f = f2; s = s2; col = col2; row = -1; }
     if (f && s <= SWR_OK) {
         p = add(b, TR("Канал: ", "Channel: ")); channel_str(p, row, col, f, s, row < 0 ? 0 : ch58_name);
@@ -506,14 +508,14 @@ static void draw_check(void)
 static void draw_chan(void)
 {
     const uint16_t (*t)[8] = chan_i ? ch12 : ch58;
-    int rows = chan_i ? 1 : 6, row = 0, col = 0; float s; char b[48];
+    int rows = chan_i ? 1 : NB58, row = 0, col = 0; float s; char b[48];
     uint16_t best = best_channel(t, rows, &row, &col, &s);
     dt_text(14, 30, &dt_font_small, C->muted, DT_LEFT, TR("НАЙКРАЩИЙ КАНАЛ", "BEST CHANNEL"));
-    if (best) { channel_str(b, row, col, best, s, rows == 6 ? ch58_name : 0); txt(14, 46, &dt_font_big, swr_color(s), DT_LEFT, b); }
+    if (best) { channel_str(b, row, col, best, s, rows == NB58 ? ch58_name : 0); txt(14, 46, &dt_font_big, swr_color(s), DT_LEFT, b); }
     for (int c = 0; c < 8; c++) { dt_fmt_uint(b, (uint32_t)c + 1); txt(24 + c * 37 + 18, 80, &dt_font_small, C->muted, DT_CENTER, b); }
     for (int r = 0; r < rows; r++) {
         int y = 98 + r * 46;
-        dt_text(6, y + 12, &dt_font_big, C->text, DT_LEFT, rows == 6 ? ch58_name[r] : "");
+        dt_text(6, y + 12, &dt_font_big, C->text, DT_LEFT, rows == NB58 ? ch58_name[r] : "");
         for (int c = 0; c < 8; c++) {
             int x = 24 + c * 37;
             float v = swr_f((uint64_t)t[r][c] * 1000000u);

@@ -5,7 +5,7 @@
 #include <string.h>
 #include "dt_gfx.h"
 
-#define DT_MAX_PRIMS   260
+#define DT_MAX_PRIMS   300
 #define DT_MAX_POINTS  400                      // one 74-point graph and a few polygons
 #define DT_TEXT_POOL  2048
 
