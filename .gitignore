@@ -2,3 +2,10 @@
 *.bin
 docs/vendor/
 __pycache__/
+*.o
+*.ppm
+.DS_Store
+sim/sim
+sim/sim.dSYM/
+sim/src/
+sim/cal.inc

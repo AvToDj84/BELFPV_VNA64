@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Save the AetherVNA screen as a PNG, from `lcd capture` over the console.
+"""Save the MafiaVNA64 screen as a PNG, from `lcd capture` over the console.
 
 The panel cannot be read back, so the firmware redraws the screen and sends
 every window it draws ("W x0 y0 x1 y1", then "cccc*n" runs of RGB565 pixels in
@@ -8,14 +8,15 @@ library only.
 
     python3 host/screenshot.py screen.png [--port /dev/serial/by-id/...]
 
-SPDX-License-Identifier: GPL-3.0-or-later"""
+SPDX-License-Identifier: GPL-3.0-or-later
+Modified 2026-12 by BUSHA for MafiaVNA64."""
 import argparse, glob, os, select, struct, sys, time, tty, zlib
 
 PROMPT = b"ch> "
 
 
 def find_port():
-    p = sorted(glob.glob("/dev/serial/by-id/usb-AetherSDR_*VNA*-if00"))
+    p = sorted(glob.glob("/dev/serial/by-id/usb-*VNA*-if00"))
     if not p:
         sys.exit("no AetherVNA console")
     return p[0]

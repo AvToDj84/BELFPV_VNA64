@@ -1,5 +1,6 @@
 /* AetherVNA firmware: saved settings and calibrations in flash.
  * Copyright (C) 2026 the AetherSDR project. SPDX-License-Identifier: GPL-3.0-or-later
+ * Modified 2026-12 by BUSHA for MafiaVNA64.
  *
  * Written from the AT32F403A reference manual (flash memory controller:
  * unlock keys, sector erase, halfword programming, status flags).
@@ -8,6 +9,7 @@
  * reaches 0x08050000), never the bootloader (0x08000000-0x08003FFF), never
  * the option bytes:
  *   0x08050000 + n * 0x6000   slot n (0-6), 24 KB: sweep, display, calibration
+ *   0x0807A000                DipStick, 2 KB: language, trim hint, custom ranges
  *   0x0807F000                config, 4 KB: touch map, display flip
  * Each record is erased, written, then given its header (magic, length,
  * CRC32) last, so an interrupted save reads as empty. Slot 0 is recalled at
@@ -20,11 +22,13 @@
 #define STORE_END  0x08080000u
 #define SLOT_SIZE  0x6000u
 #define NSLOTS     7
+#define DT_ADDR    0x0807A000u                      /* just past slot 6 */
 #define CFG_ADDR   0x0807F000u
 #define CFG_SIZE   0x1000u
 #define SECTOR     2048u
 #define MAGIC_SLOT 0x31534E41u                       /* "ANS1" */
 #define MAGIC_CFG  0x31434E41u                       /* "ANC1" */
+#define MAGIC_DT   0x31544441u                       /* "ADT1" */
 
 #define FL_UNLOCK REG(0x40022004)
 #define FL_STS    REG(0x4002200C)
@@ -155,7 +159,7 @@ int store_recall(int n)
             cal_std_put(k, i, a, b);
         }
     if (has_t && have) cal_temp_set(tmv);
-    if ((have & 15) == 15 && cal_solve() == 0) cal_on = on;
+    if ((have & 15) == 15 ? cal_solve() == 0 : cal_solve1() == 0) cal_on = on;   /* DipStick saves port 1 only */
     ui_redraw_full();
     return refused;                                  /* 1: settings recalled, calibration refused */
 }
@@ -169,6 +173,23 @@ int config_save(void)
     fl_unlock(); wbytes(&w, c, (uint32_t)n); wflush(&w); fl_lock();
     if (w.err) return -3;
     return put_header(CFG_ADDR, MAGIC_CFG, (uint32_t)n, crc_mem((const uint8_t *)(CFG_ADDR + sizeof(hdr_t)), (uint32_t)n));
+}
+/* ---------- DipStick settings ---------- */
+int dt_store_save(const void *p, int n)
+{
+    if (fl_erase(DT_ADDR, SECTOR)) return -2;
+    wr_t w = { DT_ADDR + sizeof(hdr_t), DT_ADDR + SECTOR, 0xFFFFFFFFu, 0, 0, 0 };
+    fl_unlock(); wbytes(&w, p, (uint32_t)n); wflush(&w); fl_lock();
+    if (w.err) return -3;
+    return put_header(DT_ADDR, MAGIC_DT, (uint32_t)n, crc_mem((const uint8_t *)(DT_ADDR + sizeof(hdr_t)), (uint32_t)n));
+}
+int dt_store_load(void *p, int n)
+{
+    const hdr_t *h = valid(DT_ADDR, MAGIC_DT, SECTOR);
+    if (!h || h->len != (uint32_t)n) return -1;
+    const uint8_t *s = (const uint8_t *)(DT_ADDR + sizeof(hdr_t));
+    for (int i = 0; i < n; i++) ((uint8_t *)p)[i] = s[i];
+    return 0;
 }
 int store_erase_all(void) { return fl_erase(STORE_BASE, STORE_END - STORE_BASE); }
 void store_boot(void)

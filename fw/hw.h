@@ -1,5 +1,6 @@
 /* AetherVNA firmware: hardware definitions and shared declarations.
  * Copyright (C) 2026 the AetherSDR project. SPDX-License-Identifier: GPL-3.0-or-later
+ * Modified 2026-12 by BUSHA for MafiaVNA64.
  *
  * Register addresses from Artery's AT32F403A/407 Reference Manual (RM V2.06).
  * Board wiring as measured with the probe firmware (see NOTES.md). */
@@ -124,6 +125,7 @@ void con_flush(void);
 void usb_report(void);
 void usb_reconnect(void);
 int  usb_enumerating(void);
+int  usb_linked(void);                        /* a computer is talking to us now */
 void usb_take_line(void);
 
 /* console.c */

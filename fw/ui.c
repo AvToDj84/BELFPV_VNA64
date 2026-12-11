@@ -1,6 +1,7 @@
 /* AetherVNA firmware: the on-screen UI: traces, Smith and polar charts,
  * markers, the menu tree, touch and jog input, and their console mirror.
  * Copyright (C) 2026 the AetherSDR project. SPDX-License-Identifier: GPL-3.0-or-later
+ * Modified 2026-12 by BUSHA for MafiaVNA64.
  *
  * The menu tree follows the LiteVNA's published menu map (its names and
  * layout, so the unit is used the same way); the code is our own.
@@ -26,6 +27,7 @@
 #include "vna.h"
 #include "ui.h"
 #include "lcd.h"
+#include "dt/dt_port.h"
 
 /* ---------- geometry and colours ---------- */
 #define GX0 40
@@ -489,7 +491,7 @@ enum {
     A_START, A_STOP, A_CENTER, A_SPAN, A_CW, A_JOGSTEP, A_POINTS, A_TXPOWER, A_BANDS,
     A_COPEN, A_CSHORT, A_CLOAD, A_CISOLN, A_CTHRU, A_CDONE, A_CDONERAM, A_CSTD,
     A_CSAVE, A_CRANGE, A_CRESET, A_CRESETALL, A_CAPPLY, A_CENH,
-    A_TOUCHCAL, A_TOUCHTEST, A_SAVECFG, A_VERSION, A_BRIGHT, A_FLIP, A_CLEARCFG, A_BOOTLOAD,
+    A_DIPSTICK, A_TOUCHCAL, A_TOUCHTEST, A_SAVECFG, A_VERSION, A_BRIGHT, A_FLIP, A_CLEARCFG, A_BOOTLOAD,
     A_SAVE0, A_SAVEEND = A_SAVE0 + 7, A_RCL0 = A_SAVEEND, A_RCLEND = A_RCL0 + 7,
     A_SDS1P = A_RCLEND, A_SDS2P, A_SDSCREEN, A_SDSCAL, A_SDAUTO, A_FILE0, A_FILEEND = A_FILE0 + 8,
     A_MS0 = A_FILEEND, A_MSEND = A_MS0 + 6, A_MSRL = A_MSEND, A_MSVF,
@@ -498,7 +500,7 @@ enum {
 };
 #define SUB(m) (A_SUB + (m))
 static uint8_t menus[MN_N][MROWS] = {                /* MN_SDLOAD is filled from the card */
-    [MN_HOME]    = { SUB(MN_DISPLAY), SUB(MN_MARKER), SUB(MN_STIM), SUB(MN_CALMENU), SUB(MN_RECALL), SUB(MN_MEAS), SUB(MN_SD), SUB(MN_CONFIG), A_PAUSE },
+    [MN_HOME]    = { SUB(MN_DISPLAY), SUB(MN_MARKER), SUB(MN_STIM), SUB(MN_CALMENU), SUB(MN_RECALL), SUB(MN_MEAS), SUB(MN_SD), SUB(MN_CONFIG), A_PAUSE, A_DIPSTICK },
     [MN_DISPLAY] = { SUB(MN_TRACE), SUB(MN_F11), SUB(MN_F21), A_CHANNEL, SUB(MN_SCALE), SUB(MN_TD), SUB(MN_AVG), A_PORTZ, A_BACK },
     [MN_TRACE]   = { A_TRACE0, A_TRACE0 + 1, A_TRACE0 + 2, A_TRACE0 + 3, A_STORE0, A_STORE0 + 1, A_STORE0 + 2, A_STORE0 + 3, A_BACK },
     [MN_F11]     = { A_F0 + F_LOGMAG, A_F0 + F_PHASE, A_F0 + F_DELAY, SUB(MN_S11SM), A_F0 + F_SWR, A_F0 + F_R, A_F0 + F_X, A_F0 + F_Z, SUB(MN_F11B), A_BACK },
@@ -708,6 +710,7 @@ static int item_label(int a, char *b)
     case A_CRESETALL: put_s(p, confirming(a) ? "SURE?" : "RESET ALL"); return CK_NONE;
     case A_CAPPLY: put_s(p, "APPLY"); return cal_on && cal_valid() ? CK_ON : CK_OFF;
     case A_CENH: put_s(p, "ENH RESP"); return cal_enhanced ? CK_ON : CK_OFF;
+    case A_DIPSTICK: put_s(p, "FPV"); return CK_NONE;
     case A_TOUCHCAL: put_s(p, "TOUCH CAL"); return CK_NONE;
     case A_TOUCHTEST: put_s(p, "TOUCH TEST"); return CK_NONE;
     case A_SAVECFG: put_s(p, "SAVE CONFIG"); return CK_NONE;
@@ -1168,6 +1171,7 @@ static void act(int a)
         uint64_t cs, ce; int cn;
         if (cal_range(&cs, &ce, &cn) < 0) { say("no calibration", 3000); return; }
         set_sweep_ui(cs, ce, cn); return; }
+    case A_DIPSTICK: menu_open = 0; dt_start(); return;
     case A_SAVECFG: say(config_save() ? "error: flash write failed" : "config saved", 3000); return;
     case A_CRESET: case A_CRESETALL: case A_BOOTLOAD: case A_CLEARCFG:
         if (!confirming(a)) { confirm_a = a; confirm_t = ms_ticks; dirty |= D_MENU; return; }
@@ -1678,9 +1682,9 @@ static void info_show(void)
     mode = MODE_INFO;
     lcd_fill(0, 0, W, H, C_BG);
     char b[96], *p;
-    ftext(16, 12, "AetherVNA", &font_l, C_TEXT, C_BG, W);
+    ftext(16, 12, "MafiaVNA64", &font_l, C_TEXT, C_BG, W);
     ftext(16, 44, "firmware " GIT_VERSION ", built " __DATE__ " " __TIME__, &font_m, C_TEXT, C_BG, W);
-    ftext(16, 68, "github.com/aethersdr/AetherVNA  (GPL-3.0-or-later)", &font_m, C_DIM, C_BG, W);
+    ftext(16, 68, "github.com/BUSHA/MafiaVNA64  (GPL-3.0-or-later)", &font_m, C_DIM, C_BG, W);
     ftext(16, 92, "Board: LiteVNA 64 (AT32F403A, 2x MAX2871, MS5351M, 24 MHz TCXO)", &font_s, C_DIM, C_BG, W);
     static const char hx[] = "0123456789abcdef";
     p = put_s(b, "MCU uid ");
@@ -1773,6 +1777,7 @@ static void tap(int x, int y)
     menu_show(MN_HOME);
 }
 static uint32_t touch_t;
+static void dt_closed(void) { mode = MODE_MAIN; dirty = D_FULL; drawn_count = sweep_count; }
 static void touch_poll(void)
 {
     if (ms_ticks - touch_t < 20) return;
@@ -1786,6 +1791,7 @@ static void touch_poll(void)
     if (!touch_ok) { say("touch uncalibrated: double click jog right, CONFIG, TOUCH CAL", 5000); return; }
     int x, y;
     if (!touch_xy(rx, ry, &x, &y)) return;
+    if (dt_active()) { dt_tap(x, y); if (!dt_active()) dt_closed(); return; }
     if (mode == MODE_TTEST && !(first && x >= W - 90 && y < 40)) { if (y >= 42) lcd_fill(x - 1, y - 1, 3, 3, 0xFFE0); return; }
     tap(x, y);
 }
@@ -1832,6 +1838,13 @@ static void nav_hold(int d)
 }
 static void jog_event(int dir, int edge)             /* edge: 1 press, 2 still held, 0 release */
 {
+    if (dt_active()) {
+        if (edge == 1) { jog_dir = dir; jog_down = ms_ticks; jog_held_fired = 0; }
+        else if (edge == 2) { if (!jog_held_fired && ms_ticks - jog_down >= 700) { jog_held_fired = 1; dt_jog(jog_dir, 1); } }
+        else { if (!jog_held_fired) dt_jog(jog_dir, 0); jog_dir = 0; }
+        if (!dt_active()) { dt_closed(); jog_consumed = 1; }
+        return;
+    }
     int nav = mode != MODE_MAIN || menu_open;
     if (edge == 1) {
         jog_dir = dir; jog_down = ms_ticks; jog_held_fired = 0; jog_consumed = 0;
@@ -1959,13 +1972,14 @@ static void remember_poll(void)
 }
 void ui_background(void)
 {
-    if (!boot_done && ms_ticks > UI_BOOT_MS) { boot_done = 1; ui_start(1); }   /* standalone: screen and sweep at power-on */
+    if (!boot_done && ms_ticks > UI_BOOT_MS) { boot_done = 1; ui_start(1); if (ui_on && lcd_ready) dt_start(); }   /* standalone: DipStick screens at power-on */
     if (boot_pending) {                              /* never reset with the jog held: ROM bootloader hazard */
         if (jog_pressed()) boot_pending = ms_ticks ? ms_ticks : 1;
         else if (ms_ticks - boot_pending > 500) enter_bootloader();
     }
     if (!ui_on || !lcd_ready) return;
     jog_poll(); touch_poll();
+    if (dt_active()) { dt_poll(); return; }
     if (sweep_count != drawn_count) {
         drawn_count = sweep_count; have_data = 1;
         if (mk_tracking) { mk[mk_act].idx = marker_search(search_min); mk[mk_act].on = 1; }

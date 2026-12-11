@@ -1,0 +1,873 @@
+/* FPV antenna screens on AetherVNA: menu, antenna check over a selectable
+ * range, video channel table, port 1 calibration wizard. Screen toolkit, fonts
+ * and wizard screen: DipStick by HamRadioDude.
+ * SPDX-License-Identifier: GPL-3.0-or-later */
+#include <string.h>
+#include <math.h>
+#include "../vna.h"
+#include "../lcd.h"
+#include "../hw.h"
+#include "dt_port.h"
+#include "dt_screens.h"
+
+int store_save(int n);                       /* store.c: slot 0 is recalled at power-on */
+int dt_store_save(const void *p, int n);     /* store.c: our settings, their own sector */
+int dt_store_load(void *p, int n);
+
+#define SWR_OK 2.0f
+#define NRANGE 4                             /* "works here" rows */
+#define MHZ 1000000u
+
+/* Ranges in MHz: everything the device can do, slices of it, and three of the user's own.
+ * { 0, 6300 } is the whole device range (50 kHz - 6.3 GHz). */
+typedef struct { uint16_t lo, hi; } mhz_t;
+static const mhz_t preset[] = { { 0, 6300 }, { 50, 500 }, { 500, 1000 }, { 1000, 2000 }, { 2000, 3000 }, { 3000, 4000 }, { 4000, 5000 }, { 5000, 6300 } };
+#define NPRE ((int)(sizeof preset / sizeof preset[0]))
+#define NCUST 3
+#define NR (NPRE + NCUST)
+#define R_ZOOM NR                            /* a closer look at one result */
+static mhz_t custom[NCUST], zoom, edit;
+static uint8_t range_i, zoom_from, edit_i, edit_field, chan_i, edit_key, edit_fresh, edit_bad;
+
+/* video channels, MHz: the common 5.8 GHz table and the usual 1.2 GHz set */
+static const uint16_t ch58[6][8] = {
+    { 5865, 5845, 5825, 5805, 5785, 5765, 5745, 5725 },   /* A */
+    { 5733, 5752, 5771, 5790, 5809, 5828, 5847, 5866 },   /* B */
+    { 5705, 5685, 5665, 5645, 5885, 5905, 5925, 5945 },   /* E */
+    { 5740, 5760, 5780, 5800, 5820, 5840, 5860, 5880 },   /* F */
+    { 5658, 5695, 5732, 5769, 5806, 5843, 5880, 5917 },   /* R */
+    { 5362, 5399, 5436, 5473, 5510, 5547, 5584, 5621 },   /* L */
+};
+static const char ch58_name[6][2] = { "A", "B", "E", "F", "R", "L" };
+static const uint16_t ch12[1][8] = { { 1080, 1120, 1160, 1200, 1240, 1280, 1320, 1360 } };
+static const mhz_t chan_range[2] = { { 5300, 6000 }, { 1050, 1390 } };
+
+enum { V_MENU, V_CHECK, V_CHAN, V_RANGES, V_EDIT, V_CAL, V_CALDONE, V_SET, V_SAVEASK, V_ABOUT };
+#ifndef GIT_VERSION                          /* the host simulator */
+#define GIT_VERSION "sim"
+#endif
+static uint8_t save_state, usb_was;             /* 0 not saved, 1 saved, 2 failed */
+static uint8_t cal_step, cal_done, cal_warn, cal_busy, cal_all, cal_from;
+static uint8_t active, view, sel, have, dirty, trim;     /* trim hint: off */
+static uint32_t seen;
+static sweep_cfg_t saved_cfg;
+static uint8_t saved_running;
+static char name_buf[NR + 1][22], cal_buf[NCUST][32];
+
+int dt_active(void) { return active; }
+
+/* Battery: sampled on its own clock (not when a screen is drawn), median of 9,
+ * slowly averaged, never while the panel is touched, shown in steps of 5%. */
+static float batt_v; static uint32_t batt_ms; static int8_t batt_shown = -1;
+static void batt_tick(void)
+{
+    if (batt_shown >= 0 && ms_ticks - batt_ms < 500) return;
+    if (tsc_read(0xB0) >= 40) return;
+    batt_ms = ms_ticks;
+    float v[9];
+    for (int n = 0; n < 9; n++) {            /* insertion sort */
+        float x = vbat_volts(); int k = n;
+        while (k && v[k - 1] > x) { v[k] = v[k - 1]; k--; }
+        v[k] = x;
+    }
+    batt_v = batt_shown < 0 ? v[4] : batt_v + (v[4] - batt_v) * 0.1f;
+    float pct = (batt_v - 3.35f) * 125.0f;   /* LiPo, roughly: 3.35 V empty, 4.15 V full */
+    pct = pct < 0 ? 0 : pct > 100 ? 100 : pct;
+    if (batt_shown < 0 || fabsf(pct - batt_shown) > 4.0f) { batt_shown = (int8_t)(5 * (int)((pct + 2.5f) / 5)); dirty = 1; }
+}
+static void render(void);
+static int cal_covers(uint64_t lo, uint64_t hi);
+static char *add(char *p, const char *s) { while (*s) *p++ = *s++; *p = 0; return p; }
+
+static mhz_t range_of(int i) { return i < NPRE ? preset[i] : i < NR ? custom[i - NPRE] : zoom; }
+static const char *range_name(int i)
+{
+    mhz_t r = range_of(i); char *p = name_buf[i];
+    if (!r.lo && i < NPRE) return TR("Усі частоти", "All frequencies");
+    if (r.lo >= 1000) {
+        p = dt_fmt_fixed(p, r.lo / 1000.0f, 2); p = add(p, "-"); p = dt_fmt_fixed(p, r.hi / 1000.0f, 2); add(p, TR(" ГГц", " GHz"));
+    } else { p = dt_fmt_uint(p, r.lo); p = add(p, "-"); p = dt_fmt_uint(p, r.hi); add(p, TR(" МГц", " MHz")); }
+    return name_buf[i];
+}
+
+/* can range i be measured with the calibration we have? */
+static int range_cal(int i)
+{
+    mhz_t r = range_of(i);
+    return r.hi && cal_covers(r.lo ? (uint64_t)r.lo * MHZ : FREQ_MIN, (uint64_t)r.hi * MHZ);
+}
+
+/* the sweep a view needs */
+static void want(int v, uint64_t *lo, uint64_t *hi, int *pts_n)
+{
+    mhz_t r = v == V_CHAN ? chan_range[chan_i] : range_of(range_i);
+    *lo = r.lo ? (uint64_t)r.lo * MHZ : FREQ_MIN; *hi = (uint64_t)r.hi * MHZ;
+    *pts_n = r.hi - r.lo > 5000 ? 401 : 201;
+}
+static void set_sweep(uint64_t lo, uint64_t hi, int n)
+{
+    if (sweep_cfg.start == lo && sweep_cfg.stop == hi && sweep_cfg.points == n) return;
+    sweep_cfg.start = lo; sweep_cfg.stop = hi; sweep_cfg.points = (uint16_t)n;
+    vna_restart();
+    have = 0; seen = sweep_count;
+}
+static void go(int v)
+{
+    uint64_t lo, hi; int n;
+    view = (uint8_t)v; sel = 0; dirty = 1;
+    if (v == V_CHECK || v == V_CHAN || v == V_MENU) { want(v, &lo, &hi, &n); set_sweep(lo, hi, n); }
+    if (v == V_CHECK || v == V_CHAN) { have = 0; seen = sweep_count; vna_restart(); }   /* never show an old sweep */
+    sweep_running = 1;
+}
+
+/* language, trim hint, custom ranges and the chosen range, kept over power off.
+ * The trim byte: bit 0 the hint, bits 4-7 the range + 1 (0: none saved). */
+typedef struct { uint8_t en, trim; mhz_t custom[NCUST]; } keep_t;
+static uint8_t keep_failed, kept_range;      /* kept_range: range + 1 */
+static void keep_save(void)
+{
+    kept_range = (uint8_t)((range_i == R_ZOOM ? zoom_from : range_i) + 1);
+    keep_t k = { (uint8_t)dt_en, (uint8_t)(trim | kept_range << 4), { custom[0], custom[1], custom[2] } };
+    keep_failed = dt_store_save(&k, sizeof k) != 0;
+}
+static void keep_load(void)
+{
+    keep_t k;
+    if (dt_store_load(&k, sizeof k)) return;
+    dt_en = k.en & 1; trim = k.trim & 1;
+    for (int i = 0; i < NCUST; i++)
+        if (k.custom[i].hi <= 6300 && k.custom[i].hi > k.custom[i].lo) custom[i] = k.custom[i];
+    int r = (k.trim >> 4) - 1;
+    if (r >= 0 && r < NR && (r < NPRE || custom[r - NPRE].hi)) { range_i = (uint8_t)r; kept_range = (uint8_t)(r + 1); }
+}
+
+static void pick_range(void)
+{
+    static uint8_t done;
+    uint64_t cs, ce; int cn; cpx t[6];
+    if (done) return;
+    done = 1;
+    keep_load();
+    if (kept_range) return;                  /* the user's choice wins over the calibration's range */
+    if (cal_range(&cs, &ce, &cn) || cal_terms_get(0, t)) return;
+    mhz_t r = { (uint16_t)(cs / MHZ), (uint16_t)(ce / MHZ) };
+    for (int i = 0; i < NPRE; i++)
+        if (preset[i].lo == r.lo && preset[i].hi == r.hi) { range_i = (uint8_t)i; return; }
+    for (int i = 0; i < NCUST; i++)
+        if (custom[i].lo == r.lo && custom[i].hi == r.hi) { range_i = (uint8_t)(NPRE + i); return; }
+    for (int i = 0; i < NCUST; i++)          /* never over a range the user saved */
+        if (!custom[i].hi) { custom[i] = r; range_i = (uint8_t)(NPRE + i); return; }
+}
+void dt_start(void)
+{
+    saved_cfg = sweep_cfg; saved_running = sweep_running;
+    active = 1; have = 0; seen = sweep_count;
+    vna_fast = 1;                            /* SWR needs no 0.002 dB: up to 4x faster */
+    pick_range();
+    go(V_MENU);
+}
+static void stop_dt(void)
+{
+    sweep_cfg = saved_cfg; sweep_running = saved_running;
+    vna_restart();
+    active = 0; vna_fast = 0;
+}
+
+/* ---------- corrected reflection ---------- */
+static cpx lerp(cpx a, cpx b, float t) { return c_mk(a.re + (b.re - a.re) * t, a.im + (b.im - a.im) * t); }
+static uint64_t freq_at(int i) { return sweep_cfg.start + (sweep_cfg.stop - sweep_cfg.start) * (uint64_t)i / (sweep_cfg.points - 1); }
+/* AetherVNA's error terms, interpolated from the calibration's grid to f.
+ * Returns 0 (and the raw ratio) when there is no calibration for f. */
+static int gamma_at(int i, cpx *g)
+{
+    cpx m = pts[i].s11;
+    *g = m;
+    uint64_t cs, ce; int cn;
+    uint64_t f = freq_at(i);
+    if (cal_range(&cs, &ce, &cn) || cn < 2 || f < cs || f > ce) return 0;
+    float pos = (float)(f - cs) * (float)(cn - 1) / (float)(ce - cs);
+    int k = (int)pos;
+    if (k > cn - 2) k = cn - 2;
+    cpx a[6], b[6];
+    if (cal_terms_get(k, a) || cal_terms_get(k + 1, b)) return 0;
+    float t = pos - (float)k;
+    cpx e00 = lerp(a[0], b[0], t), e11 = lerp(a[1], b[1], t), de = lerp(a[2], b[2], t);
+    *g = c_div(c_sub(m, e00), c_sub(c_mul(m, e11), de));
+    return 1;
+}
+
+static float swr_of(cpx g)
+{
+    float a = sqrtf(c_abs2(g));
+    return a >= 0.999f ? INFINITY : (1.0f + a) / (1.0f - a);
+}
+static float swr_at(int i) { cpx g; gamma_at(i, &g); return swr_of(g); }
+static uint64_t step_hz(void) { return (sweep_cfg.stop - sweep_cfg.start) / (sweep_cfg.points - 1); }
+static float swr_f(uint64_t f)               /* between two points; <0 outside the sweep */
+{
+    if (f < sweep_cfg.start || f > sweep_cfg.stop) return -1.0f;
+    float pos = (float)(f - sweep_cfg.start) / (float)step_hz();
+    int k = (int)pos;
+    if (k > sweep_cfg.points - 2) k = sweep_cfg.points - 2;
+    float a = swr_at(k), b = swr_at(k + 1), t = pos - (float)k;
+    if (isinf(a) || isinf(b)) return t < 0.5f ? a : b;
+    return a + (b - a) * t;
+}
+/* SWR 2.0 between point i (inside) and its neighbour j (outside) */
+static uint64_t cross(int i, int j)
+{
+    float si = swr_at(i), sj = swr_at(j);
+    float t = isinf(sj) ? 0.0f : (SWR_OK - si) / (sj - si);
+    if (t < 0) t = 0;
+    if (t > 1) t = 1;
+    return (uint64_t)((int64_t)freq_at(i) + (int64_t)(t * (float)((int64_t)freq_at(j) - (int64_t)freq_at(i))));
+}
+
+/* where the antenna works: the best point and up to 4 stretches with SWR <= 2 */
+#define NRANGE 4
+typedef struct { uint64_t lo, hi, best; float swr; } range_t;
+typedef struct { uint64_t best; float swr; int n; range_t r[NRANGE]; } res_t;
+static void find(res_t *R)
+{
+    int n = sweep_cfg.points;
+    R->swr = INFINITY; R->best = 0; R->n = 0;
+    for (int i = 0; i < n; i++) {
+        float s = swr_at(i);
+        if (s < R->swr) { R->swr = s; R->best = freq_at(i); }
+        if (s > SWR_OK) continue;
+        int l = i, imin = i; float smin = s;
+        while (i < n - 1 && swr_at(i + 1) <= SWR_OK) { i++; s = swr_at(i); if (s < smin) { smin = s; imin = i; } }
+        if (smin < R->swr) { R->swr = smin; R->best = freq_at(imin); }
+        range_t g = { l ? cross(l, l - 1) : freq_at(0), i < n - 1 ? cross(i, i + 1) : freq_at(n - 1), freq_at(imin), smin };
+        int k = R->n;                                        /* keep the best ones, best first */
+        if (k < NRANGE) R->n++;
+        else if (R->r[--k].swr <= g.swr) continue;          /* full, and no better than the worst */
+        while (k > 0 && R->r[k - 1].swr > g.swr) { R->r[k] = R->r[k - 1]; k--; }
+        R->r[k] = g;
+    }
+}
+
+/* best channel of a table by SWR; returns its MHz, 0 if none is inside the sweep */
+static uint16_t best_channel(const uint16_t (*t)[8], int rows, int *row, int *col, float *swr)
+{
+    uint16_t best = 0; *swr = INFINITY;
+    for (int r = 0; r < rows; r++)
+        for (int c = 0; c < 8; c++) {
+            float s = swr_f((uint64_t)t[r][c] * 1000000u);
+            if (s >= 0 && s < *swr) { *swr = s; best = t[r][c]; *row = r; *col = c; }
+        }
+    return best;
+}
+
+/* ---------- drawing ---------- */
+static int cal_covers(uint64_t lo, uint64_t hi)
+{
+    uint64_t cs, ce; int cn; cpx t[6];
+    if (cal_range(&cs, &ce, &cn) || cn < 2 || cs > lo || ce < hi || cal_terms_get(0, t)) return 0;
+    /* between calibration points the error terms are interpolated: past ~7 MHz that lies */
+    return (cs == lo && ce == hi) || (ce - cs) / (uint64_t)(cn - 1) <= 7u * MHZ;
+}
+static int cal_ok(void)
+{
+    uint64_t lo, hi; int n;
+    want(view == V_CHAN ? V_CHAN : V_CHECK, &lo, &hi, &n);
+    return cal_covers(lo, hi);
+}
+static const char *chan_name(void) { return chan_i ? TR("1.2 ГГц", "1.2 GHz") : TR("5.8 ГГц", "5.8 GHz"); }
+static const char *cal_name(void) { return cal_all ? range_name(0) : cal_from == V_CHAN ? chan_name() : range_name(range_i); }
+
+static void model(dt_model_t *M)
+{
+    memset(M, 0, sizeof *M);
+    M->theme = 0; M->battery = batt_shown; M->usb = (uint8_t)usb_linked(); M->cal = (int8_t)cal_ok(); M->sel = sel;
+    const char *back = TR("НАЗАД", "BACK"), *menu = TR("МЕНЮ", "MENU"), *cal = TR("КАЛ", "CAL");
+    dt_item_t *it = M->items; const char **k = M->keys;
+    M->screen = DT_SCR_MENU;
+    switch (view) {
+    case V_MENU:
+        M->title = TR("ГОЛОВНЕ МЕНЮ", "MAIN MENU");
+        it[0].label = TR("Перевірка антени", "Antenna Check");
+        it[1].label = TR("Діапазон", "Range");                  it[1].value = range_name(range_i < NR ? range_i : zoom_from);
+        it[2].label = TR("Таблиця каналів", "Channel table");                 it[2].value = chan_name();
+        it[3].label = TR("Калібрування", "Calibrate");          it[3].value = M->cal ? TR("готово", "done") : TR("потрібно", "needed");
+        it[4].label = TR("Налаштування", "Settings");
+        it[5].label = TR("Екран VNA", "VNA screen");
+        M->n_items = 6; M->head = DT_HEAD_H;
+        break;
+    case V_RANGES:
+        M->screen = DT_SCR_LIST; M->title = TR("ДІАПАЗОНИ", "RANGES");
+        for (int i = 0; i < NR; i++) {
+            it[i].value_good = (uint8_t)range_cal(i);        /* mark what is calibrated */
+            if (i < NPRE) { it[i].label = range_name(i); if (it[i].value_good) it[i].value = TR("КАЛ", "CAL"); continue; }
+            static const char *const uk[NCUST] = { "Свій 1", "Свій 2", "Свій 3" }, *const en[NCUST] = { "Custom 1", "Custom 2", "Custom 3" };
+            it[i].label = TR(uk[i - NPRE], en[i - NPRE]);
+            it[i].value = custom[i - NPRE].hi ? range_name(i) : TR("додати", "add");
+            if (it[i].value_good) { add(add(cal_buf[i - NPRE], it[i].value), TR("  КАЛ", "  CAL")); it[i].value = cal_buf[i - NPRE]; }
+        }
+        M->n_items = NR; k[0] = back;
+        break;
+    case V_EDIT:                             /* the keypad is drawn by draw_edit() */
+        M->screen = DT_SCR_LIST; M->title = TR("СВІЙ ДІАПАЗОН", "CUSTOM RANGE");
+        k[0] = back;
+        break;
+    case V_SET:
+        M->title = TR("НАЛАШТУВАННЯ", "SETTINGS");
+        it[0].label = TR("Мова", "Language");        it[0].value = TR("Українська", "English");
+        it[1].label = TR("Обрізання", "Trim hint");  it[1].value = trim ? TR("увімк", "on") : TR("вимк", "off");
+        { char *p = dt_fmt_fixed(name_buf[NR], vbat_volts(), 2); add(p, TR(" В", " V")); }
+        it[2].label = TR("Батарея", "Battery");      it[2].value = name_buf[NR];
+        it[3].label = TR("Про прилад", "About");
+        M->n_items = 4; k[0] = back;
+        M->note = keep_failed ? TR("Не вдалося зберегти налаштування.", "Could not save the settings.")
+                              : TR("Обрізання рахується до середини діапазону.", "Trim is relative to the middle of the range.");
+        break;
+    case V_ABOUT:                            /* the text is drawn by draw_about() */
+        M->screen = DT_SCR_LIST; M->title = TR("ПРО ПРИЛАД", "ABOUT");
+        k[0] = back;
+        break;
+    case V_CAL:
+        M->screen = DT_SCR_CAL_STEP; M->cal_name = cal_name();
+        M->cal_step = cal_step; M->cal_done_mask = cal_done; M->cal_warn = cal_warn; M->cal_busy = cal_busy;
+        k[0] = back; k[1] = cal_warn ? TR("ПРОПУСТИТИ", "IGNORE") : TR("ВИМІРЯТИ", "MEASURE");
+        if (cal_warn) k[2] = TR("ЩЕ РАЗ", "AGAIN");
+        break;
+    case V_CALDONE:
+        M->title = TR("ВІДКАЛІБРОВАНО", "CALIBRATED");
+        it[0].label = TR("Далі", "Continue"); it[0].value = cal_name();
+        it[1].label = TR("Зберегти в прилад", "Save to device");
+        it[1].value = save_state == 1 ? TR("збережено", "saved") : save_state ? TR("помилка", "failed") : "";
+        it[2].label = TR("Головне меню", "Main menu");
+        M->n_items = 3;
+        M->note = TR("Без збереження калібрування діє до вимкнення.", "Without saving, it lasts until power off.");
+        break;
+    case V_SAVEASK:
+        M->title = TR("ЗБЕРЕГТИ?", "SAVE?");
+        it[0].label = TR("Ні", "No");
+        it[1].label = TR("Так, зберегти", "Yes, save");
+        M->n_items = 2;
+        M->note = TR("Пише у пам'ять приладу. Калібрування штатної прошивки може стертися. Завантажувач не чіпається.",
+                     "Writes to flash. The stock firmware's calibration may be erased. The bootloader is not touched.");
+        break;
+    default: {                               /* the live screens: no list, only status bar and keys */
+        int n = 0;
+        M->screen = DT_SCR_LIST;
+        M->title = view == V_CHAN ? TR("ТАБЛИЦЯ КАНАЛІВ", "CHANNEL TABLE") : TR("АНТЕНА", "ANTENNA");
+        M->band = view == V_CHAN ? chan_name() : range_name(range_i);
+        if (view == V_CHECK && range_i == R_ZOOM) k[n++] = back;
+        else { k[n++] = DT_KEY_DOWN; k[n++] = DT_KEY_UP; }
+        if (view == V_CHECK && range_i >= NPRE && range_i < NR) k[n++] = TR("ЗМІНИТИ", "EDIT");
+        k[n++] = cal; k[n++] = menu;
+        break; }
+    }
+}
+
+#define C (&dt_themes[0])
+static dt_color_t swr_color(float s) { return s <= 1.5f ? C->good : s <= 2.0f ? C->accent : C->warn; }
+static void txt(int x, int y, const dt_font_t *f, dt_color_t c, int al, const char *s) { dt_text(x, y, f, c, al, dt_strdup(s)); }
+static char *swr_str(char *p, float s) { return s < 9.995f ? dt_fmt_fixed(p, s, 2) : add(p, ">10"); }
+static void line_row(int y, const char *label, const char *value, dt_color_t vc)
+{
+    dt_text(14, y + 7, &dt_font_body, C->muted, DT_LEFT, label);
+    txt(DT_W - 14, y + 3, &dt_font_big, vc, DT_RIGHT, value);
+    dt_hline(0, y + 31, DT_W, 1, C->rule);
+}
+static void range_str(char *b, const range_t *g)
+{
+    char *p;
+    if (g->hi >= 1000000000u) { p = dt_fmt_fixed(b, (float)(g->lo / 1000) / 1e6f, 3); p = add(p, " - "); p = dt_fmt_fixed(p, (float)(g->hi / 1000) / 1e6f, 3); add(p, TR(" ГГц", " GHz")); }
+    else { p = dt_fmt_fixed(b, (float)(g->lo / 1000) / 1e3f, 1); p = add(p, " - "); p = dt_fmt_fixed(p, (float)(g->hi / 1000) / 1e3f, 1); add(p, TR(" МГц", " MHz")); }
+}
+
+/* the big answer: the best frequency and its SWR */
+static void hero(const res_t *R)
+{
+    char b[48], *p;
+    int ghz = R->best >= 1000000000u;
+    dt_rect(0, 22, DT_W, 104, C->panel); dt_rect(0, 22, 6, 104, swr_color(R->swr));
+    dt_text(14, 28, &dt_font_small, C->muted, DT_LEFT, TR("НАЙКРАЩА ЧАСТОТА", "BEST FREQUENCY"));
+    dt_fmt_fixed(b, (float)(R->best / 1000) / (ghz ? 1e6f : 1e3f), ghz ? 3 : 1);
+    txt(12, 36, &dt_font_huge, C->strong, DT_LEFT, b);
+    dt_text(DT_W - 14, 70, &dt_font_big, C->muted, DT_RIGHT, ghz ? TR("ГГц", "GHz") : TR("МГц", "MHz"));
+    p = add(b, TR("КСХ ", "SWR ")); swr_str(p, R->swr);
+    txt(14, 100, &dt_font_big, swr_color(R->swr), DT_LEFT, b);
+    dt_text(DT_W - 14, 100, &dt_font_big, swr_color(R->swr), DT_RIGHT,
+            R->swr <= 1.5f ? TR("ДОБРЕ", "GOOD") : R->swr <= 2.0f ? TR("НОРМ", "OK") : TR("ПОГАНО", "POOR"));
+}
+/* SWR over the sweep, lowest of the points under each column. The top follows
+ * the data (2, 3 or 4, never more), so the trace fills the box. */
+static void graph(const res_t *R, int y0, int h)
+{
+    enum { N = 71, GX = 28, GW = 281 };
+    int16_t pt[2 * N];
+    float sw[N], max = 1.0f;
+    int n = sweep_cfg.points;
+    for (int k = 0; k < N; k++) {
+        int a = k * n / N, b = (k + 1) * n / N;
+        float v = 4.0f;
+        for (int i = a; i < b && i < n; i++) { float x = swr_at(i); if (x < v) v = x; }
+        sw[k] = v;
+        if (v > max) max = v;
+    }
+    float top = max <= 2.0f ? 2.0f : max <= 3.0f ? 3.0f : 4.0f;
+#define GY(v) (y0 + h - (int)(((v) - 1.0f) * h / (top - 1.0f)))
+    static const float level[5] = { 1.0f, 1.5f, 2.0f, 3.0f, 4.0f };
+    static const char *const mark[5] = { "1", "1.5", "2", "3", "4" };
+    for (int i = 0; i < 5 && level[i] <= top; i++) {
+        int y = GY(level[i]);
+        if (i == 1 && h < (int)((top - 1.0f) * 28)) continue;     /* no room for the 1.5 label */
+        dt_text(GX - 4, y - 8, &dt_font_small, i == 2 ? C->good : C->muted, DT_RIGHT, mark[i]);
+        if (i && level[i] < top) {
+            if (i == 2) dt_hdash(GX, y, GW, 1, 6, 3, C->good);
+            else dt_hdash(GX, y, GW, 1, 2, 4, C->border);
+        }
+    }
+    int mhz = sweep_cfg.stop <= 1000000000u;         /* axis units */
+    uint64_t span = sweep_cfg.stop - sweep_cfg.start;
+    for (int i = 0; i <= 4; i++) {
+        int x = GX + i * (GW - 1) / 4;
+        uint64_t f = sweep_cfg.start + span * (uint64_t)i / 4;
+        char t[16];
+        if (mhz) dt_fmt_uint(t, (uint32_t)((f + MHZ / 2) / MHZ)); else dt_fmt_fixed(t, (float)(f / 1000) / 1e6f, 2);
+        if (i > 0 && i < 4) dt_vdash(x, y0, h, 1, 2, 4, C->border);
+        txt(x, y0 + h + 3, &dt_font_small, C->muted, i == 0 ? DT_LEFT : i == 4 ? DT_RIGHT : DT_CENTER, t);
+    }
+    dt_text(2, y0 + h + 3, &dt_font_small, C->muted, DT_LEFT, mhz ? TR("МГц", "MHz") : TR("ГГц", "GHz"));
+    for (int i = 0; i < R->n; i++) {                 /* where it works: green along the bottom */
+        int x1 = GX + (int)((float)(R->r[i].lo - sweep_cfg.start) / (float)span * (GW - 1));
+        int x2 = GX + (int)((float)(R->r[i].hi - sweep_cfg.start) / (float)span * (GW - 1));
+        dt_rect(x1, y0 + h - 4, x2 > x1 ? x2 - x1 + 1 : 2, 4, C->good);
+    }
+    dt_frame(GX, y0, GW, h, 1, C->border);
+    for (int k = 0; k < N; k++) {
+        pt[2 * k] = (int16_t)(GX + k * (GW - 1) / (N - 1));
+        pt[2 * k + 1] = (int16_t)GY(sw[k] < top ? sw[k] : top);
+    }
+    dt_polyline(pt, N, 2, C->trace_color);
+    if (R->swr <= top) {                             /* the best point */
+        int x = GX + (int)((float)(R->best - sweep_cfg.start) / (float)span * (GW - 1));
+        dt_vdash(x, y0, h, 1, 4, 3, C->strong);
+        dt_rect(x - 3, GY(R->swr) - 3, 7, 7, C->strong);
+    }
+#undef GY
+}
+static void message(const char *big, const char *small)
+{
+    dt_text(DT_W / 2, 190, &dt_font_big, C->warn, DT_CENTER, big);
+    dt_text(DT_W / 2, 222, &dt_font_body, C->para, DT_CENTER, small);
+}
+static void channel_str(char *p, int row, int col, uint16_t mhz, float s, const char (*names)[2])
+{
+    p = add(p, names ? names[row] : "CH "); p = dt_fmt_uint(p, (uint32_t)col + 1);
+    p = add(p, " " MDOT " "); p = dt_fmt_uint(p, mhz);
+    p = add(p, " " MDOT " "); swr_str(p, s);
+}
+
+#define ROW_Y 150
+#define ROW_H 30
+static void draw_check(void)
+{
+    res_t R; char b[64], *p; int row = 0, col = 0, row2 = 0, col2 = 0; float s, s2;
+    find(&R);
+    if (isinf(R.swr)) { message(TR("Антени не видно", "No antenna"), TR("КСХ дуже високий. Перевірте роз'єм і діапазон.", "SWR is very high. Check connector, range.")); return; }
+    hero(&R);
+    dt_text(14, 131, &dt_font_small, C->muted, DT_LEFT, R.n ? TR("ДЕ ПРАЦЮЄ (КСХ до 2). Торкніться:", "WORKS (SWR to 2). Tap one:") : TR("НІДЕ НЕМАЄ КСХ до 2", "NOWHERE UNDER SWR 2"));
+    int y = ROW_Y;
+    for (int i = 0; i < R.n; i++, y += ROW_H) {
+        dt_rect(0, y, 6, ROW_H - 2, swr_color(R.r[i].swr));
+        range_str(b, &R.r[i]); txt(14, y + 2, &dt_font_big, C->text, DT_LEFT, b);
+        swr_str(b, R.r[i].swr); txt(DT_W - 14, y + 2, &dt_font_big, swr_color(R.r[i].swr), DT_RIGHT, b);
+        dt_hline(0, y + ROW_H - 2, DT_W, 1, C->rule);
+    }
+    if (!R.n) y += 4;
+    uint16_t f = best_channel(ch58, 6, &row, &col, &s), f2 = best_channel(ch12, 1, &row2, &col2, &s2);
+    if (f2 && s2 < (f ? s : INFINITY)) { f = f2; s = s2; col = col2; row = -1; }
+    if (f && s <= SWR_OK) {
+        p = add(b, TR("Канал: ", "Channel: ")); channel_str(p, row, col, f, s, row < 0 ? 0 : ch58_name);
+        txt(14, y + 3, &dt_font_big, C->accent_text, DT_LEFT, b); y += 29;
+    }
+    cpx g; gamma_at((int)((R.best - sweep_cfg.start + step_hz() / 2) / step_hz()), &g);
+    float dr = 1.0f - g.re, d = dr * dr + g.im * g.im;
+    if (d > 1e-9f) {
+        float r = 50.0f * (1.0f - g.re * g.re - g.im * g.im) / d, x = 100.0f * g.im / d;
+        p = add(b, TR("Z на найкращій: ", "Z at best: "));
+        p = dt_fmt_fixed(p, r, 1); p = add(p, x < 0 ? " " MINUS " j" : " + j"); p = dt_fmt_fixed(p, x < 0 ? -x : x, 1); add(p, " " OHM);
+        txt(14, y + 4, &dt_font_body, C->muted, DT_LEFT, b); y += 22;
+    }
+    if (trim && R.swr <= 3.0f && range_i) {  /* resonance below the middle of the range: the antenna is long */
+        uint64_t centre = (sweep_cfg.start + sweep_cfg.stop) / 2;
+        float pct = (float)(int64_t)(centre - R.best) / (float)centre * 100.0f;
+        p = add(b, pct > 0.3f ? TR("КОРОТШЕ на ", "SHORTEN by ") : pct < -0.3f ? TR("ДОВШЕ на ", "LENGTHEN by ") : TR("В ЦІЛІ", "ON TARGET"));
+        if (pct > 0.3f || pct < -0.3f) { p = dt_fmt_fixed(p, pct < 0 ? -pct : pct, 1); add(p, "%"); }
+        txt(14, y + 2, &dt_font_big, C->accent_text, DT_LEFT, b); y += 28;
+    }
+    graph(&R, y + 8, DT_KEYS_Y - 22 - (y + 8));
+}
+
+static void draw_chan(void)
+{
+    const uint16_t (*t)[8] = chan_i ? ch12 : ch58;
+    int rows = chan_i ? 1 : 6, row = 0, col = 0; float s; char b[48];
+    uint16_t best = best_channel(t, rows, &row, &col, &s);
+    dt_text(14, 30, &dt_font_small, C->muted, DT_LEFT, TR("НАЙКРАЩИЙ КАНАЛ", "BEST CHANNEL"));
+    if (best) { channel_str(b, row, col, best, s, rows == 6 ? ch58_name : 0); txt(14, 46, &dt_font_big, swr_color(s), DT_LEFT, b); }
+    for (int c = 0; c < 8; c++) { dt_fmt_uint(b, (uint32_t)c + 1); txt(24 + c * 37 + 18, 80, &dt_font_small, C->muted, DT_CENTER, b); }
+    for (int r = 0; r < rows; r++) {
+        int y = 98 + r * 46;
+        dt_text(6, y + 12, &dt_font_big, C->text, DT_LEFT, rows == 6 ? ch58_name[r] : "");
+        for (int c = 0; c < 8; c++) {
+            int x = 24 + c * 37;
+            float v = swr_f((uint64_t)t[r][c] * 1000000u);
+            dt_color_t fill = v < 0 ? C->panel : swr_color(v);
+            dt_rect(x, y, 35, 42, v >= 0 && v <= SWR_OK ? fill : C->panel);
+            dt_rect(x, y + 38, 35, 4, fill);
+            if (t[r][c] == best) dt_frame(x, y, 35, 42, 2, C->strong);
+            dt_color_t ink = v >= 0 && v <= SWR_OK ? C->bg : C->muted;
+            dt_fmt_uint(b, t[r][c]); txt(x + 18, y + 4, &dt_font_small, ink, DT_CENTER, b);
+            if (v >= 0) { if (v < 9.95f) dt_fmt_fixed(b, v, 1); else add(b, ">10"); txt(x + 18, y + 20, &dt_font_small, ink, DT_CENTER, b); }
+        }
+    }
+    dt_text(14, 98 + rows * 46 + 8, &dt_font_body, C->para, DT_LEFT, TR("Зелений: КСХ до 1.5. Жовтий: до 2.", "Green: SWR to 1.5. Yellow: to 2."));
+}
+
+/* digits 3 x 4 under the two fields */
+#define PAD_X 8
+#define PAD_Y 168
+#define PAD_W 101                            /* cell pitch */
+#define PAD_H 68
+#define FIELD_Y 26
+#define FIELD_H 54
+static const char *const pad[12] = { "1", "2", "3", "4", "5", "6", "7", "8", "9", "<", "0", "OK" };
+static void draw_edit(void)
+{
+    char b[24];
+    for (int i = 0; i < 2; i++) {
+        int y = FIELD_Y + i * FIELD_H, on = i == edit_field;
+        uint16_t v = i ? edit.hi : edit.lo;
+        if (on) { dt_rect(0, y, DT_W, FIELD_H - 4, C->panel); dt_rect(0, y, 6, FIELD_H - 4, C->accent_text); }
+        dt_text(14, y + 14, &dt_font_big, on ? C->accent_text : C->text, DT_LEFT, i ? TR("Кінець", "Stop") : TR("Початок", "Start"));
+        if (v) dt_fmt_uint(b, v); else add(b, "_");
+        txt(DT_W - 70, y + 6, &dt_font_title, on ? C->accent_text : C->text, DT_RIGHT, b);
+        dt_text(DT_W - 12, y + 18, &dt_font_body, C->muted, DT_RIGHT, TR("МГц", "MHz"));
+    }
+    dt_text(DT_W / 2, 140, &dt_font_body, edit_bad ? C->warn : C->muted, DT_CENTER,
+            TR("50 - 6300 МГц, різниця від 10", "50 - 6300 MHz, at least 10 apart"));
+    for (int i = 0; i < 12; i++) {
+        int x = PAD_X + i % 3 * PAD_W, y = PAD_Y + i / 3 * PAD_H;
+        if (i == 11) dt_rect(x + 2, y + 2, PAD_W - 4, PAD_H - 4, C->accent_text);
+        dt_frame(x + 2, y + 2, PAD_W - 4, PAD_H - 4, i == edit_key ? 3 : 1, i == edit_key ? C->strong : C->border);
+        dt_text(x + PAD_W / 2, y + 18, &dt_font_big, i == 11 ? C->panel : C->text, DT_CENTER, pad[i]);
+    }
+}
+
+static void draw_about(void)
+{
+    char b[48];
+    dt_text(14, 36, &dt_font_big, C->accent_text, DT_LEFT, "MafiaVNA64");
+    dt_text(14, 66, &dt_font_body, C->text, DT_LEFT, TR("Прошивка для LiteVNA 64", "Firmware for the LiteVNA 64"));
+    add(add(b, TR("Версія: ", "Version: ")), GIT_VERSION); txt(14, 88, &dt_font_body, C->muted, DT_LEFT, b);
+    add(add(b, TR("Зібрано: ", "Built: ")), __DATE__); txt(14, 108, &dt_font_body, C->muted, DT_LEFT, b);
+    dt_hline(14, 138, DT_W - 28, 1, C->rule);
+    dt_text(14, 150, &dt_font_small, C->muted, DT_LEFT, TR("КОД", "SOURCE CODE"));
+    dt_text(14, 168, &dt_font_body, C->text, DT_LEFT, "github.com/BUSHA/MafiaVNA64");
+    dt_text(14, 204, &dt_font_small, C->muted, DT_LEFT, TR("НА ОСНОВІ", "BASED ON"));
+    dt_text(14, 222, &dt_font_body, C->text, DT_LEFT, "AetherVNA " MDOT " AetherSDR");
+    dt_text(14, 244, &dt_font_body, C->text, DT_LEFT, "DipStick " MDOT " HamRadioDude");
+    dt_text(14, 280, &dt_font_small, C->muted, DT_LEFT, TR("ЛІЦЕНЗІЯ", "LICENSE"));
+    dt_text(14, 298, &dt_font_body, C->text, DT_LEFT, TR("GNU GPL 3.0 або новіша", "GNU GPL 3.0 or later"));
+    dt_text(14, 320, &dt_font_body, C->para, DT_LEFT, TR("Без жодних гарантій.", "No warranty."));
+}
+
+static void draw_extra(void)
+{
+    if (view == V_ABOUT) { draw_about(); return; }
+    if (view == V_EDIT) { draw_edit(); return; }
+    if (view != V_CHECK && view != V_CHAN) return;
+    if (!cal_ok()) { message(TR("Спочатку калібрування", "Calibrate first"), TR("Натисніть КАЛ або тримайте вправо", "Press CAL or hold right")); return; }
+    if (!have) { message(TR("Вимірюю...", "Sweeping..."), ""); return; }
+    if (view == V_CHECK) draw_check(); else draw_chan();
+}
+
+/* The screens are 320 x 480 portrait, the panel is driven 480 x 320. PORT 1
+ * is on the landscape left edge, which is the portrait top. Each strip is
+ * turned in software, so the panel setup stays as AetherVNA has it. */
+static uint16_t *rot;
+static void flush(int y, int h, const uint16_t *buf)
+{
+    for (int ly = 0; ly < DT_W; ly++)
+        for (int i = 0; i < h; i++) {
+            uint16_t c = buf[i * DT_W + (DT_W - 1 - ly)];
+            rot[ly * h + i] = (uint16_t)((c << 8) | (c >> 8));
+        }
+    lcd_blit(y, 0, h, DT_W, rot);
+    service();                           /* watchdog and USB: a redraw is long */
+}
+
+/* Display list, model and strips all live in the ADC buffer: drawing only ever
+ * happens between captures, and there is no spare RAM for them. */
+static void render(void)
+{
+    uint8_t *p = (uint8_t *)(((uintptr_t)adc_buf + 3) & ~(uintptr_t)3);
+    uint8_t *end = (uint8_t *)adc_buf + 4 * (SEG_N + 300) * sizeof(uint16_t);
+    dt_gfx_set_memory(p, DT_GFX_MEMORY); p += DT_GFX_MEMORY;
+    dt_model_t *M = (dt_model_t *)p; p += (sizeof *M + 3) & ~3u;
+    int rows = (int)((end - p) / (DT_W * 2 * sizeof(uint16_t)));
+    uint16_t *strip = (uint16_t *)p; rot = strip + DT_W * rows;
+    model(M);
+    dt_screen_build(M);
+    draw_extra();
+    dt_gfx_render(0, DT_H, strip, DT_W * rows, flush);
+}
+
+void dt_poll(void)
+{
+    if (!active) return;
+    batt_tick();
+    if (usb_linked() != usb_was) { usb_was = (uint8_t)usb_linked(); dirty = 1; }
+    if (sweep_count != seen) {
+        seen = sweep_count; have = 1;
+        if (view == V_CHECK || view == V_CHAN) dirty = 1;
+    }
+    if (dirty) { dirty = 0; render(); }
+}
+
+/* ---------- calibration wizard: OPEN, SHORT, LOAD on port 1 ---------- */
+static void cal_sweep(void)
+{
+    uint64_t lo, hi; int n;
+    if (cal_all) { lo = FREQ_MIN; hi = FREQ_MAX; n = 401; }
+    else want(cal_from, &lo, &hi, &n);
+    set_sweep(lo, hi, n);
+}
+static void cal_open_wizard(int all)
+{
+    cal_all = (uint8_t)all;
+    cal_step = cal_done = cal_warn = cal_busy = 0;
+    cal_sweep();
+    view = V_CAL; dirty = 1;
+    sweep_running = 0;                     /* an old calibration stays until MEASURE */
+}
+
+/* CAL goes straight to the wizard, on the range of the screen it was pressed on */
+static void cal_pick(void)
+{
+    cal_from = view == V_CHAN ? V_CHAN : view == V_CHECK ? V_CHECK : V_MENU;
+    cal_open_wizard(0);
+}
+
+/* Is the part in this step clearly the wrong one? 0 no, else what it reads like
+ * (1 open, 2 short). Compares raw readings with the steps already measured. */
+static int part_check(int step)
+{
+    float os = 0, size = 0, lo = 0, ls = 0;
+    if (step == 0) return 0;
+    for (int i = 0; i < sweep_cfg.points; i++) {
+        cpx o, s, l, t;
+        if (cal_std_get(CAL_OPEN, i, &o, &t) || cal_std_get(CAL_SHORT, i, &s, &t)) return 0;
+        os += c_abs(c_sub(s, o));
+        float mo = c_abs(o), ms = c_abs(s);
+        size += mo > ms ? mo : ms;
+        if (step == 2) {
+            if (cal_std_get(CAL_LOAD, i, &l, &t)) return 0;
+            lo += c_abs(c_sub(l, o)); ls += c_abs(c_sub(l, s));
+        }
+    }
+    if (step == 1) return os < 0.15f * size ? 1 : 0;
+    return lo < 0.25f * os ? 1 : ls < 0.25f * os ? 2 : 0;
+}
+static void cal_advance(void)
+{
+    cal_warn = 0; cal_done |= 1u << cal_step; dirty = 1;
+    if (cal_step < 2) { cal_step++; return; }
+    if (cal_solve1()) { cal_step = cal_done = 0; return; }      /* unusable readings: start over */
+    saved_cfg = sweep_cfg;                 /* the VNA screen returns on the calibrated range */
+    view = V_CALDONE; sel = 0; save_state = 0;
+}
+static void cal_do_measure(void)
+{
+    static const uint8_t part[3] = { CAL_OPEN, CAL_SHORT, CAL_LOAD };
+    if (cal_step == 0) cal_reset();
+    cal_sweep();
+    cal_warn = 0; cal_busy = 1; render();  /* show "measuring" first */
+    int r = cal_measure(part[cal_step]);
+    cal_busy = 0; dirty = 1;
+    if (r) return;                         /* no clock: stay on the step */
+    cal_warn = (uint8_t)part_check(cal_step);
+    if (!cal_warn) cal_advance();
+}
+static void cal_back(void)
+{
+    dirty = 1; cal_warn = 0;
+    if (cal_step == 0) { go(cal_from); return; }
+    cal_step--; cal_done &= (uint8_t)~(1u << cal_step);
+}
+
+/* ---------- ranges ---------- */
+static void edit_open(int i)
+{
+    edit_i = (uint8_t)i; edit_field = 0; edit_key = 0; edit_fresh = 1; edit_bad = 0;
+    edit = custom[i].hi ? custom[i] : (mhz_t){ 0, 0 };
+    view = V_EDIT; dirty = 1;
+}
+static void edit_select(int f) { edit_field = (uint8_t)f; edit_fresh = 1; dirty = 1; }
+static void edit_press(int key)
+{
+    uint16_t *v = edit_field ? &edit.hi : &edit.lo;
+    dirty = 1; edit_bad = 0;
+    if (key == 11) {                         /* OK: start goes on to stop, stop saves */
+        int lo_ok = edit.lo >= 50 && edit.lo <= 6290;
+        if (!edit_field && lo_ok) { edit_select(1); return; }
+        if (!lo_ok) { edit_select(0); edit_bad = 1; return; }
+        if (edit.hi < edit.lo + 10 || edit.hi > 6300) { edit_bad = 1; edit_fresh = 1; return; }
+        custom[edit_i] = edit; range_i = (uint8_t)(NPRE + edit_i); keep_save(); go(V_CHECK);
+        return;
+    }
+    if (key == 9) { *v /= 10; edit_fresh = 0; return; }
+    int d = key == 10 ? 0 : key + 1, n = (edit_fresh ? 0 : *v) * 10 + d;   /* first digit replaces */
+    if (n <= 9999) { *v = (uint16_t)n; edit_fresh = 0; }
+}
+static void next_range(int d)                /* skips the custom ones not set */
+{
+    int i = range_i;
+    do i = (i + d + NR) % NR; while (i >= NPRE && !custom[i - NPRE].hi);
+    range_i = (uint8_t)i; keep_save(); go(V_CHECK);
+}
+static void zoom_out(void) { range_i = zoom_from; go(V_CHECK); }
+/* a closer look at result i: it and a margin, inside the range it came from */
+static void zoom_in(int i)
+{
+    res_t R;
+    if (!have || !cal_ok()) return;
+    find(&R);
+    if (i < 0 || i >= R.n) return;
+    int lo = (int)(R.r[i].lo / MHZ), hi = (int)(R.r[i].hi / MHZ), w = hi - lo > 100 ? hi - lo : 100;
+    mhz_t in = range_of(range_i);
+    lo -= w; hi += w;
+    int min = in.lo ? in.lo : 1;
+    if (lo < min) lo = min;
+    if (hi > in.hi) hi = in.hi;
+    if (range_i != R_ZOOM) zoom_from = range_i;
+    zoom.lo = (uint16_t)lo; zoom.hi = (uint16_t)hi; range_i = R_ZOOM;
+    go(V_CHECK);
+}
+
+/* ---------- input ---------- */
+static int items(void) { return view == V_MENU ? 6 : view == V_RANGES ? NR : view == V_SET ? 4 : view == V_CALDONE ? 3 : view == V_SAVEASK ? 2 : 0; }
+/* the calibration and its sweep go to slot 0, which the firmware recalls at power-on */
+static void save_calibration(void)
+{
+    uint64_t cs, ce; int cn;
+    if (cal_range(&cs, &ce, &cn)) { save_state = 2; return; }
+    set_sweep(cs, ce, cn);                   /* the slot keeps the calibration of the current sweep */
+    save_state = store_save(0) ? 2 : 1;
+    keep_save();
+}
+static void open_item(void)
+{
+    switch (view) {
+    case V_MENU:
+        if (sel == 0) go(V_CHECK);
+        else if (sel == 1) { if (range_i == R_ZOOM) range_i = zoom_from; go(V_RANGES); sel = range_i; }
+        else if (sel == 2) go(V_CHAN);
+        else if (sel == 3) cal_pick();
+        else if (sel == 4) go(V_SET);
+        else stop_dt();
+        return;
+    case V_RANGES:
+        if (sel >= NPRE && !custom[sel - NPRE].hi) edit_open(sel - NPRE);
+        else { range_i = sel; keep_save(); go(V_CHECK); }
+        return;
+    case V_CALDONE:
+        if (sel == 0) go(cal_from); else if (sel == 2) go(V_MENU); else { view = V_SAVEASK; sel = 0; dirty = 1; }
+        return;
+    case V_SAVEASK:
+        if (sel) save_calibration();
+        view = V_CALDONE; sel = 1; dirty = 1; return;
+    case V_SET:
+        if (sel == 0) { dt_en ^= 1; keep_save(); } else if (sel == 1) { trim ^= 1; keep_save(); }
+        else if (sel == 3) view = V_ABOUT;
+        dirty = 1; return;
+    }
+}
+
+void dt_jog(int dir, int held)
+{
+    if (view == V_CAL) {
+        if (held) { if (dir > 0) cal_do_measure(); else cal_back(); }
+        else if (cal_warn && dir > 0) cal_advance();           /* IGNORE */
+    } else if (view == V_EDIT) {              /* turn: pick a key, hold right: press it, hold left: cancel */
+        if (!held) { edit_key = (uint8_t)((edit_key + dir + 12) % 12); dirty = 1; }
+        else if (dir > 0) edit_press(edit_key);
+        else go(V_MENU);
+    } else if (view == V_CHECK || view == V_CHAN) {
+        if (held) { if (dir > 0) cal_pick(); else if (view == V_CHECK && range_i == R_ZOOM) zoom_out(); else go(V_MENU); }
+        else if (view == V_CHAN) { chan_i ^= 1; go(V_CHAN); }
+        else if (range_i != R_ZOOM) next_range(dir);
+    } else if (view == V_ABOUT) {             /* hold left: the menu */
+        if (held && dir < 0) go(V_MENU);
+    } else if (!held) { sel = (uint8_t)((sel + dir + items()) % items()); dirty = 1; }
+    else if (dir > 0) open_item();
+    else go(V_MENU);
+}
+
+/* which soft key is under x: the same geometry that draws them */
+static int key_at(int x)
+{
+    dt_model_t *M = (dt_model_t *)(((uintptr_t)adc_buf + 3) & ~(uintptr_t)3);
+    model(M);
+    return dt_key_at(M, x);
+}
+static void key_press(int k)
+{
+    switch (view) {
+    case V_CAL:
+        if (k == 0) cal_back(); else if (k == 1 && cal_warn) cal_advance(); else cal_do_measure();
+        return;
+    case V_EDIT: go(V_MENU); return;
+    case V_ABOUT: go(V_SET); sel = 3; return;
+    case V_CHAN:
+        if (k < 2) { chan_i ^= 1; go(V_CHAN); } else if (k == 2) cal_pick(); else go(V_MENU);
+        return;
+    case V_CHECK:
+        if (range_i == R_ZOOM) { if (k == 0) zoom_out(); else if (k == 1) cal_pick(); else go(V_MENU); return; }
+        if (k < 2) { next_range(k ? 1 : -1); return; }
+        if (range_i >= NPRE) { if (k == 2) { edit_open(range_i - NPRE); return; } k--; }
+        if (k == 2) cal_pick(); else go(V_MENU);
+        return;
+    default: go(V_MENU); return;             /* BACK */
+    }
+}
+
+void dt_tap(int lx, int ly)
+{
+    int x = DT_W - 1 - ly, y = lx;           /* inverse of flush() */
+    if (y >= DT_KEYS_Y) {
+        int k = key_at(x);
+        if (k >= 0) key_press(k);
+        return;
+    }
+    if (view == V_CAL) return;
+    if (view == V_CHECK) { if (y >= ROW_Y) zoom_in((y - ROW_Y) / ROW_H); return; }
+    if (view == V_EDIT) {
+        if (y >= FIELD_Y && y < FIELD_Y + 2 * FIELD_H) edit_select((y - FIELD_Y) / FIELD_H);
+        else if (y >= PAD_Y && y < PAD_Y + 4 * PAD_H && x >= PAD_X && x < PAD_X + 3 * PAD_W) {
+            edit_key = (uint8_t)((y - PAD_Y) / PAD_H * 3 + (x - PAD_X) / PAD_W); edit_press(edit_key);
+        }
+        return;
+    }
+    int n = items();
+    if (!n) return;
+    int rh = view == V_RANGES ? DT_LIST_ROW_H : DT_MENU_ROW_H;
+    int head = view == V_MENU ? DT_HEAD_H : 0;   /* the same geometry that draws them */
+    if (n * rh + head > DT_KEYS_Y - DT_STATUS_H) rh = (DT_KEYS_Y - DT_STATUS_H - head) / n;
+    int at = y - DT_STATUS_H;
+    if (at < 0) return;
+    int i = at < rh + head ? 0 : (at - head) / rh;
+    if (i >= n) return;
+    sel = (uint8_t)i; open_item();
+}
+
+/* newlib's math wrappers drag in errno, stdio and malloc: call the kernels. */
+float __ieee754_log10f(float);
+float __ieee754_atan2f(float, float);
+float log10f(float x) { return __ieee754_log10f(x); }
+float atan2f(float y, float x) { return __ieee754_atan2f(y, x); }

@@ -1,7 +1,8 @@
 /* AetherVNA firmware: AT32F403ACGT7 behind Zeenko's bootloader.
  * The bootloader owns 0x08000000-0x08003FFF and starts the application at
  * 0x08004000. RAM is limited to the 96 KB every AT32F403A has, whatever the
- * option bytes extend it to. SPDX-License-Identifier: GPL-3.0-or-later */
+ * option bytes extend it to. SPDX-License-Identifier: GPL-3.0-or-later
+ * Modified 2026-12 by BUSHA for MafiaVNA64. */
 MEMORY
 {
   flash (rx)  : ORIGIN = 0x08004000, LENGTH = 1008K
@@ -23,5 +24,6 @@ SECTIONS
   ASSERT(_estack - _end_static >= 8K, "less than 8 KB of RAM left for the stack")
   /* Saved settings and calibrations live at 0x08050000-0x0807FFFF (store.c). */
   _image_end = LOADADDR(.data) + SIZEOF(.data);
-  ASSERT(_image_end <= 0x08050000, "the image would overlap the saved settings")
+  /* Above 256 KB the flashed image does not read back right on the LiteVNA64 (seen: fonts and .data). */
+  ASSERT(_image_end <= 0x08040000, "the image would pass the 256 KB line")
 }

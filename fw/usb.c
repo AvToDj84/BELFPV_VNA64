@@ -1,5 +1,6 @@
 /* AetherVNA firmware: USB CDC-ACM console (polled), from the probe firmware.
  * Copyright (C) 2026 the AetherSDR project. SPDX-License-Identifier: GPL-3.0-or-later
+ * Modified 2026-12 by BUSHA for MafiaVNA64.
  * Written from the AT32F403A reference manual (USBFS) and the USB 2.0 / CDC 1.2
  * specifications. A received line is held until the main loop takes it, so a
  * long command can keep servicing USB without commands nesting. */
@@ -35,7 +36,7 @@ static const uint8_t cfg_desc[67] = {
     7, 5, 0x02, 0x02, DATA_SIZE, 0, 0,                 /* EP2 OUT bulk */
     7, 5, 0x81, 0x02, DATA_SIZE, 0, 0,                 /* EP1 IN bulk */
 };
-static const char *const strings[] = { "AetherSDR", "AetherVNA" };
+static const char *const strings[] = { "BUSHA", "MafiaVNA64" };
 
 static uint8_t line_coding[7] = { 0x00, 0xC2, 0x01, 0x00, 0, 0, 8 };
 static const uint8_t *ep0_data; static uint16_t ep0_left; static uint8_t ep0_zlp;
@@ -240,7 +241,9 @@ void con_float(float v, int decimals)
     if (decimals) { con_putc('.'); char b[12]; for (int i = decimals - 1; i >= 0; i--) { b[i] = '0' + fp % 10; fp /= 10; } con_write(b, decimals); }
 }
 void con_flush(void) { for (uint32_t t = 0; (tx_head != tx_tail || tx_busy) && configured && t < 4000000; t++) { wdt_feed(); usb_poll(); } }
+static uint32_t sof_ms;
 int usb_configured(void) { return configured; }
+int usb_linked(void) { return configured && ms_ticks - sof_ms < 500; }
 /* A bus reset not yet followed by SET_CONFIGURATION: the host is enumerating
  * and must be answered within ~2 ms (SET_ADDRESS), so nothing may block. */
 int usb_enumerating(void) { return enum_wd && !configured; }
@@ -303,7 +306,7 @@ void usb_poll(void)
         n_susp++;
     }
     if (ists & 0x1000) { USB_INTSTS = (uint16_t)~0x1000; if (!usb_on_pll) ACC_CTRL1 |= 1u; n_wake++; }   /* wakeup (resume without a reset): calibration back on */
-    if (ists & 0x0200) { USB_INTSTS = (uint16_t)~0x0200; if (sof_seen < HOST_SOFS && ++sof_seen == HOST_SOFS) usb_host_seen = 1; }   /* SOF: a host is there */
+    if (ists & 0x0200) { USB_INTSTS = (uint16_t)~0x0200; sof_ms = ms_ticks; if (sof_seen < HOST_SOFS && ++sof_seen == HOST_SOFS) usb_host_seen = 1; }   /* SOF: a host is there */
     if (ists & 0x0100) USB_INTSTS = (uint16_t)~0x0100;                            /* expected SOF missing */
     if (ists & 0x2000) USB_INTSTS = (uint16_t)~0x2000;                            /* error */
     if (ists & 0x4000) USB_INTSTS = (uint16_t)~0x4000;                            /* buffer overrun */

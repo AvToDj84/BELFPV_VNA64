@@ -1,6 +1,7 @@
 #!/bin/sh
-# Rebuild and reflash the AetherVNA firmware through its own bootloader command.
+# Rebuild and reflash the MafiaVNA64 firmware through its own bootloader command.
 # SPDX-License-Identifier: GPL-3.0-or-later
+# Modified 2026-12 by BUSHA for MafiaVNA64.
 # FLASH_PY: a flash tool speaking Zeenko's V2 DFU protocol (path to its .py).
 set -e
 here=$(dirname "$0")
@@ -8,6 +9,6 @@ here=$(dirname "$0")
 make -C "$here/../fw" >/dev/null
 python3 "$here/con.py" bootloader
 sleep 4
-python3 "$FLASH_PY" --no-wait "$here/../fw/aethervna.bin" | tail -1
+python3 "$FLASH_PY" --no-wait "$here/../fw/mafiavna64.bin" | tail -1
 sleep 5
 python3 "$here/con.py" version

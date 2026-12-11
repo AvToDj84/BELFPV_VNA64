@@ -1,5 +1,6 @@
 /* AetherVNA firmware: synthesizers, coherent capture, sweep and calibration.
  * Copyright (C) 2026 the AetherSDR project. SPDX-License-Identifier: GPL-3.0-or-later
+ * Modified 2026-12 by BUSHA for MafiaVNA64.
  *
  * Written from: Silicon Labs AN619 (Si5351 registers, which the MS5351M
  * follows), the MAX2871 datasheet (19-6604), the AT32F403A reference manual,
@@ -612,9 +613,8 @@ static void kit_gammas(float f, cpx *go, cpx *gs, cpx *gl)
     cpx l = gamma_z(c_mk(calkit.lr, w * calkit.ll * 1e-12f));
     *go = c_mul(o, delay_g(w, calkit.od, 1)); *gs = c_mul(s, delay_g(w, calkit.sd, 1)); *gl = c_mul(l, delay_g(w, calkit.ld, 1));
 }
-int cal_solve(void)
+static int solve_terms(int port1)
 {
-    if ((cal_have & 15) != 15) return -1;
     for (int i = 0; i < cal_cfg.points; i++) {
         cpx mo = std_open[i], ms = std_short[i], ml = std_load[i];
         float f = cal_cfg.points > 1 ? (float)cal_cfg.start + (float)(cal_cfg.stop - cal_cfg.start) * i / (cal_cfg.points - 1) : (float)cal_cfg.start;
@@ -629,6 +629,7 @@ int cal_solve(void)
         if (solve3(a, x) < 0) return -2;
         terms_t *t = &terms[i];
         t->e00 = x[0]; t->e11 = x[1]; t->de = x[2];
+        if (port1) { t->e30 = c_mk(0, 0); t->e22 = c_mk(0, 0); t->e10e32 = c_mk(1, 0); service(); continue; }
         t->e30 = std_iso[i];
         cpx T = delay_g(2 * 3.14159265f * f, calkit.td, 0);   /* the thru's own transmission */
         cpx g = corr11(std_t11[i], t);               /* port 2's match as seen through the thru: T^2 e22 */
@@ -639,6 +640,9 @@ int cal_solve(void)
     terms_ok = 1; cal_on = 1;
     return 0;
 }
+int cal_solve(void) { return (cal_have & 15) != 15 ? -1 : solve_terms(0); }
+/* Port 1 only (open, short, load): S11 is corrected, S21 stays raw. */
+int cal_solve1(void) { return (cal_have & 7) != 7 ? -1 : solve_terms(1); }
 uint8_t cal_enhanced = 1;                       /* 0: S21 by response and isolation only */
 void cal_apply(int i, cpx *s11, cpx *s21)
 {
@@ -694,6 +698,7 @@ int cal_terms_get(int i, cpx t[6])
 
 /* ---------- background ---------- */
 static int bg_i;
+uint8_t vna_fast;
 void vna_restart(void) { bg_i = 0; }   /* the background sweep starts over (new sweep settings) */
 void vna_set_txpower(int p) { sweep_cfg.txpower = (uint8_t)(p & 3); synth_all_off(); vna_restart(); }
 void vna_init(void)
@@ -708,6 +713,9 @@ void vna_background(void)
     if (!sweep_running) { bg_i = 0; return; }
     if (!clock_on_tcxo() && !clock_use_tcxo()) { sweep_running = 0; return; }
     if (bg_i == 0) adc_init();
+    uint8_t avg = sweep_cfg.avg;
+    if (vna_fast) sweep_cfg.avg = 1;                 /* the live screen only: calibration and host scans keep theirs */
     measure_point(bg_i, sweep_freq(bg_i));
+    sweep_cfg.avg = avg;
     if (++bg_i >= sweep_cfg.points) { bg_i = 0; sweep_count++; }
 }

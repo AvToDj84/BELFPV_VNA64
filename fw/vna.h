@@ -1,5 +1,6 @@
 /* AetherVNA firmware: synthesizers, measurement, sweep and calibration.
- * Copyright (C) 2026 the AetherSDR project. SPDX-License-Identifier: GPL-3.0-or-later */
+ * Copyright (C) 2026 the AetherSDR project. SPDX-License-Identifier: GPL-3.0-or-later
+ * Modified 2026-12 by BUSHA for MafiaVNA64. */
 #pragma once
 #include <stdint.h>
 
@@ -85,10 +86,12 @@ extern uint8_t cal_enhanced;
 typedef struct { float c[4], od, l[4], sd, lr, ll, ld, td; } calkit_t;   /* fF.., ps, pH.., ps, ohm, pH, ps, ps */
 extern calkit_t calkit;              /* used by cal_solve; all zero = ideal */             /* enhanced response (port 1 match) in S21, default 1 */
 extern uint8_t cal_have;                 /* bit per standard measured */
+extern uint8_t vna_fast;                 /* the live sweep takes one capture per point */
 extern uint8_t cal_on;                   /* apply when valid */
 int  cal_valid(void);
 int  cal_measure(int which);
 int  cal_solve(void);
+int  cal_solve1(void);                    /* open, short, load only */
 void cal_reset(void);
 int  cal_range(uint64_t *start, uint64_t *stop, int *points);   /* the sweep the standards were measured on */
 void cal_apply(int i, cpx *s11, cpx *s21);
