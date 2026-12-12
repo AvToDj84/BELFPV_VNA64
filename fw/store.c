@@ -17,7 +17,6 @@
 #include "hw.h"
 #include "vna.h"
 #include "ui.h"
-#include "slotpick.h"
 
 #define STORE_BASE 0x08050000u
 #define STORE_END  0x08080000u
@@ -30,7 +29,6 @@
 #define MAGIC_SLOT 0x31534E41u                       /* "ANS1" */
 #define MAGIC_CFG  0x31434E41u                       /* "ANC1" */
 #define MAGIC_DT   0x31544441u                       /* "ADT1" */
-#define MAGIC_SEQ  0x31514553u                       /* "SEQ1": ends a slot record that carries a write number */
 
 #define FL_UNLOCK REG(0x40022004)
 #define FL_STS    REG(0x4002200C)
@@ -111,33 +109,16 @@ static const hdr_t *valid(uint32_t at, uint32_t magic, uint32_t max)
 static uint32_t slot_addr(int n) { return STORE_BASE + (uint32_t)n * SLOT_SIZE; }
 int store_valid(int n) { return n >= 0 && n < NSLOTS && valid(slot_addr(n), MAGIC_SLOT, SLOT_SIZE) != 0; }
 
-/* What is in the slots, read once at power-on and after every write (checking a record costs a CRC
- * over up to 23 KB, so not on every look). A record written by this firmware ends with a write
- * number, "SEQ1" after it; an older record has none and counts as the oldest. */
+/* What is in the slots, read at power-on and after every write (checking a record costs a CRC over
+ * up to 23 KB, so not on every look). */
 static uint8_t slot_ok;                              /* bit n: slot n holds a valid record */
-static uint32_t slot_seq[NSLOTS];
-static uint32_t rd32(const uint8_t *p) { return p[0] | p[1] << 8 | p[2] << 16 | (uint32_t)p[3] << 24; }
 void store_scan(void)
 {
     slot_ok = 0;
-    for (int n = 0; n < NSLOTS; n++) {
-        slot_seq[n] = 0;
-        const hdr_t *h = valid(slot_addr(n), MAGIC_SLOT, SLOT_SIZE);
-        if (!h) continue;
-        slot_ok |= (uint8_t)(1u << n);
-        const uint8_t *e = (const uint8_t *)(slot_addr(n) + sizeof(hdr_t) + h->len);
-        if (h->len >= 8 && rd32(e - 4) == MAGIC_SEQ) slot_seq[n] = rd32(e - 8);
-    }
+    for (int n = 0; n < NSLOTS; n++) if (valid(slot_addr(n), MAGIC_SLOT, SLOT_SIZE)) slot_ok |= (uint8_t)(1u << n);
 }
-static uint32_t next_seq(void)
-{
-    uint32_t m = 0;
-    for (int n = 0; n < NSLOTS; n++) if ((slot_ok >> n & 1) && slot_seq[n] > m) m = slot_seq[n];
-    return m + 1;
-}
-/* The sweep a slot's calibration was made for, whether it has the open, short and load, and how new
- * it is. 0 if the slot holds a record. */
-int store_slot_info(int n, uint64_t *start, uint64_t *stop, int *points, uint8_t *have, uint32_t *seq)
+/* The sweep a slot's calibration was made for, and whether it has the open, short and load. 0 if the slot holds a record. */
+int store_slot_info(int n, uint64_t *start, uint64_t *stop, int *points, uint8_t *have)
 {
     if (n < 0 || n >= NSLOTS || !(slot_ok >> n & 1)) return -1;
     const uint8_t *p = (const uint8_t *)(slot_addr(n) + sizeof(hdr_t));
@@ -145,7 +126,6 @@ int store_slot_info(int n, uint64_t *start, uint64_t *stop, int *points, uint8_t
     for (unsigned i = 0; i < sizeof s; i++) d[i] = p[i];
     *start = s.start; *stop = s.stop; *points = s.points;
     *have = p[sizeof s + ui_state_size()];
-    *seq = slot_seq[n];
     return 0;
 }
 
@@ -172,8 +152,6 @@ static int slot_write(int n)
             if (k != CAL_ISOLN) wbytes(&w, &a, sizeof a);
             if (k >= CAL_LOAD) wbytes(&w, &b, sizeof b);   /* load: isolation; thru: S21; isoln: S21 */
         }
-    uint32_t tail[2] = { next_seq(), MAGIC_SEQ };          /* the write number: a full slot gives up its oldest */
-    wbytes(&w, tail, sizeof tail);
     wflush(&w);
     fl_lock();
     if (w.err) return -3;
@@ -185,22 +163,6 @@ int store_save(int n)
     int r = slot_write(n);
     store_scan();                                    /* a failed write leaves the slot erased: look again */
     return r;
-}
-/* Save the calibration for the current sweep (the caller has set sweep_cfg to the calibration's):
- * into the slot that already holds this sweep, else a free one, else the oldest.
- * Returns the slot (0-6) or a negative error. */
-int store_save_cal(void)
-{
-    slot_cand_t c[NSLOTS];
-    for (int n = 0; n < NSLOTS; n++) {
-        uint64_t s, e; int p; uint8_t have; uint32_t q;
-        c[n].ok = (uint8_t)(slot_ok >> n & 1); c[n].seq = slot_seq[n]; c[n].same = 0;
-        if (!store_slot_info(n, &s, &e, &p, &have, &q))
-            c[n].same = s == sweep_cfg.start && e == sweep_cfg.stop && p == sweep_cfg.points && (have & 7) == 7;
-    }
-    int n = slot_pick(c, NSLOTS);
-    int r = store_save(n);
-    return r ? r : n;
 }
 int store_recall(int n)
 {

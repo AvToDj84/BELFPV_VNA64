@@ -262,9 +262,8 @@ static void build_list(const dt_model_t *m, int row_h) {
     else dt_hline(0, y + row_h - 1, DT_W, 1, T->rule);
     int x = 18;
     if (m->numbered) {
-      char *e = dt_fmt_uint(num, i + 1);
-      if (i + 1 < 10) { num[1] = num[0]; num[0] = '0'; num[2] = 0; (void)e; }
-      dt_text(x, y + (row_h - dt_font_small.height) / 2, &dt_font_small, T->muted, DT_LEFT, dt_strdup(num));
+      char *e = dt_fmt_uint(num, i); e[0] = '.'; e[1] = 0;      // "0." "1." ...: the flash slot of the row
+      dt_text(x, y + (row_h - dt_font_small.height) / 2, &dt_font_small, sel ? T->accent_text : T->muted, DT_LEFT, dt_strdup(num));
       x += 22;
     }
     dt_text(x, y + (row_h - dt_font_big.height) / 2, &dt_font_big, sel ? T->accent_text : T->text, DT_LEFT, it->label);

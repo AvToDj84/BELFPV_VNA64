@@ -13,8 +13,7 @@
 
 int store_save(int n);                       /* store.c: slot 0 is recalled at power-on */
 int store_recall(int n);                     /* store.c: sweep, settings and calibration of slot n */
-int store_save_cal(void);                    /* store.c: the calibration of the current sweep into its own slot; slot or < 0 */
-int store_slot_info(int n, uint64_t *start, uint64_t *stop, int *points, uint8_t *have, uint32_t *seq);
+int store_slot_info(int n, uint64_t *start, uint64_t *stop, int *points, uint8_t *have);   /* store.c: 0 if slot n holds a record */
 #define NSLOT 7
 int dt_store_save(const void *p, int n);     /* store.c: our settings, their own sector */
 int dt_store_load(void *p, int n);
@@ -26,7 +25,8 @@ int dt_store_load(void *p, int n);
 /* Ranges in MHz: everything the device can do, slices of it, and three of the user's own.
  * { 0, 6300 } is the whole device range (50 kHz - 6.3 GHz). */
 typedef struct { uint16_t lo, hi; } mhz_t;
-/* One calibration per range, kept in its own flash slot (0-6): All + 4 ranges + 2 custom = 7 slots.
+/* One calibration per range, kept in the flash slot with the range's number (0-6, shown in front of it in the list):
+ * All + 4 ranges + 2 custom = 7 slots.
  * Each range is at most 1400 MHz wide (2800 with 401 points) so its grid step stays within 7 MHz, and the
  * channel tables (5.8 GHz, 1.2 GHz) and every zoom sit inside one of them and are calibrated on it. */
 static const mhz_t preset[] = { { 0, 6300 }, { 50, 1000 }, { 1000, 2000 }, { 2000, 4000 }, { 4900, 6300 } };
@@ -61,7 +61,7 @@ enum { V_MENU, V_CHECK, V_CHAN, V_RANGES, V_EDIT, V_CAL, V_CALDONE, V_SET, V_SAV
 static uint8_t save_state, usb_was;             /* 0 not saved, 1 saved, 2 failed */
 static uint8_t saved_slot;                      /* the slot the last save went to */
 static char saved_buf[40];                     /* "saved, slot N" (Ukrainian: 2 bytes a letter) */
-static uint8_t cal_step, cal_done, cal_warn, cal_busy, cal_all, cal_from;
+static uint8_t cal_step, cal_done, cal_warn, cal_busy, cal_from, cal_slot;
 static uint8_t active, view, sel, have, dirty;
 static uint32_t seen;
 static sweep_cfg_t saved_cfg;
@@ -91,8 +91,8 @@ static void batt_tick(void)
 }
 static void render(void);
 static int cal_covers(uint64_t lo, uint64_t hi);
-static int slot_for(uint64_t lo, uint64_t hi);
-static void ensure_cal(uint64_t lo, uint64_t hi, int n);
+static int slot_for(uint64_t lo, uint64_t hi, int own);
+static void ensure_cal(uint64_t lo, uint64_t hi, int n, int own);
 static char *add(char *p, const char *s) { while (*s) *p++ = *s++; *p = 0; return p; }
 
 static mhz_t range_of(int i) { return i < NPRE ? preset[i] : i < NR ? custom[i - NPRE] : zoom; }
@@ -112,7 +112,7 @@ static int range_cal(int i)
     mhz_t r = range_of(i);
     if (!r.hi) return 0;
     uint64_t lo = r.lo ? (uint64_t)r.lo * MHZ : FREQ_MIN, hi = (uint64_t)r.hi * MHZ;
-    return cal_covers(lo, hi) || slot_for(lo, hi) >= 0;      /* in memory, or in a slot: it is recalled when the range opens */
+    return cal_covers(lo, hi) || slot_for(lo, hi, i) >= 0;      /* in memory, or in a slot: it is recalled when the range opens */
 }
 
 /* the sweep a view needs */
@@ -129,12 +129,17 @@ static void set_sweep(uint64_t lo, uint64_t hi, int n)
     vna_restart();
     have = 0; seen = sweep_count;
 }
+/* the range a view works on: a channel table sits inside a preset, a zoom inside the range it came from */
+static int range_target(int v) { return v == V_CHAN ? chan_pre[chan_i] : range_i == R_ZOOM ? zoom_from : range_i; }
 static void go(int v)
 {
     uint64_t lo, hi; int n;
     view = (uint8_t)v; sel = 0; dirty = 1;
-    if (v == V_CHECK || v == V_CHAN || v == V_MENU) { want(v, &lo, &hi, &n); set_sweep(lo, hi, n); }
-    if (v == V_CHECK || v == V_CHAN) { ensure_cal(lo, hi, n); have = 0; seen = sweep_count; vna_restart(); }   /* never show an old sweep */
+    if (v == V_CHECK || v == V_CHAN || v == V_MENU) {
+        want(v, &lo, &hi, &n); set_sweep(lo, hi, n);
+        ensure_cal(lo, hi, n, range_target(v));        /* the saved calibration of the range, so the status bar is right from the start */
+    }
+    if (v == V_CHECK || v == V_CHAN) { have = 0; seen = sweep_count; vna_restart(); }   /* never show an old sweep */
     sweep_running = 1;
 }
 
@@ -292,25 +297,26 @@ static int cal_covers(uint64_t lo, uint64_t hi)
     if (cal_range(&cs, &ce, &cn) || cal_terms_get(0, t)) return 0;
     return span_ok(cs, ce, cn, lo, hi);
 }
-/* the flash slot that holds a calibration serving lo..hi (open, short and load measured): the
- * identical sweep first, else the newest that serves; -1 if none */
-static int slot_for(uint64_t lo, uint64_t hi)
+/* The flash slot that holds a calibration serving lo..hi (open, short and load measured). The range's own
+ * slot (its number) wins, and the very same sweep wins over a wider one; of the rest the lowest slot. -1: none.
+ * A slot other than its own can serve too: a custom range inside a preset, or a slot saved by v0.1.2. */
+static int slot_for(uint64_t lo, uint64_t hi, int own)
 {
-    int best = -1, exact = 0; uint32_t bseq = 0;
+    int best = -1, score = -1;
     for (int n = 0; n < NSLOT; n++) {
-        uint64_t cs, ce; int cn; uint8_t have; uint32_t seq;
-        if (store_slot_info(n, &cs, &ce, &cn, &have, &seq) || (have & 7) != 7 || !span_ok(cs, ce, cn, lo, hi)) continue;
-        int same = cs == lo && ce == hi;
-        if (best < 0 || same > exact || (same == exact && seq > bseq)) { best = n; exact = same; bseq = seq; }
+        uint64_t cs, ce; int cn; uint8_t have;
+        if (store_slot_info(n, &cs, &ce, &cn, &have) || (have & 7) != 7 || !span_ok(cs, ce, cn, lo, hi)) continue;
+        int s = 2 * (cs == lo && ce == hi) + (n == own);
+        if (s > score) { best = n; score = s; }
     }
     return best;
 }
 /* Bring back the saved calibration a range needs when the one in memory does not serve it. The recall
  * also brings back that calibration's own sweep, so the sweep the view wants is set again. */
-static void ensure_cal(uint64_t lo, uint64_t hi, int n)
+static void ensure_cal(uint64_t lo, uint64_t hi, int n, int own)
 {
     if (cal_covers(lo, hi)) return;
-    int s = slot_for(lo, hi);
+    int s = slot_for(lo, hi, own);
     if (s < 0 || store_recall(s) < 0) return;
     set_sweep(lo, hi, n);
 }
@@ -321,9 +327,8 @@ static int cal_ok(void)
     return cal_covers(lo, hi);
 }
 static const char *chan_name(void) { return chan_i ? TR("1.2 ГГц", "1.2 GHz") : TR("5.8 ГГц", "5.8 GHz"); }
-/* the range the wizard calibrates: all, else the one on screen; a channel table uses the preset around it, a zoom its parent */
-static int cal_range_i(void) { return cal_all ? 0 : cal_from == V_CHAN ? chan_pre[chan_i] : range_i == R_ZOOM ? zoom_from : range_i; }
-static const char *cal_name(void) { return range_name(cal_range_i()); }
+/* the range the wizard calibrates, and so the slot its calibration goes to: the one on screen (see range_target) */
+static const char *cal_name(void) { return range_name(cal_slot); }
 
 static void model(dt_model_t *M)
 {
@@ -344,7 +349,7 @@ static void model(dt_model_t *M)
         M->n_items = 6; M->head = DT_HEAD_H;
         break;
     case V_RANGES:
-        M->screen = DT_SCR_LIST; M->title = TR("ДІАПАЗОНИ", "RANGES");
+        M->screen = DT_SCR_LIST; M->title = TR("ДІАПАЗОНИ", "RANGES"); M->numbered = 1;
         for (int i = 0; i < NR; i++) {
             it[i].value_good = (uint8_t)range_cal(i);        /* mark what is calibrated */
             if (i < NPRE) { it[i].label = range_name(i); if (it[i].value_good) it[i].value = TR("КАЛ", "CAL"); continue; }
@@ -382,7 +387,7 @@ static void model(dt_model_t *M)
         M->title = TR("ВІДКАЛІБРОВАНО", "CALIBRATED");
         it[0].label = TR("Далі", "Continue"); it[0].value = cal_name();
         it[1].label = TR("Зберегти в прилад", "Save to device");
-        { char *p = add(saved_buf, TR("збережено, слот ", "saved, slot ")); p[0] = (char)('0' + saved_slot); p[1] = 0; }
+        { char *p = add(saved_buf, TR("слот ", "saved, slot ")); p[0] = (char)('0' + saved_slot); p[1] = 0; }
         it[1].value = save_state == 1 ? saved_buf : save_state ? TR("помилка", "failed") : "";
         it[2].label = TR("Головне меню", "Main menu");
         M->n_items = 3;
@@ -393,8 +398,8 @@ static void model(dt_model_t *M)
         it[0].label = TR("Ні", "No");
         it[1].label = TR("Так, зберегти", "Yes, save");
         M->n_items = 2;
-        M->note = TR("Пише в слот пам'яті приладу (0-6, ті самі, що RECALL на екрані VNA). Калібрування цього діапазону замінюється, інші лишаються. Якщо слотів нема, стирається найстаріше.",
-                     "Writes to a flash slot (0-6, the same as RECALL on the VNA screen). This range's calibration is replaced, the others stay. With no free slot, the oldest goes.");
+        M->note = TR("Пише в слот приладу з номером цього діапазону (як у списку). Це той самий слот, що RECALL на екрані VNA. Калібрування цього діапазону замінюється, інші лишаються.",
+                     "Writes to the flash slot with this range's number (as in the list). It is the same slot as RECALL on the VNA screen. This range's calibration is replaced, the others stay.");
         break;
     default: {                               /* the live screens: no list, only status bar and keys */
         int n = 0;
@@ -674,13 +679,13 @@ void dt_poll(void)
 static void cal_sweep(void)
 {
     uint64_t lo, hi; int n;
-    mhz_t r = range_of(cal_range_i());
+    mhz_t r = range_of(cal_slot);
     lo = r.lo ? (uint64_t)r.lo * MHZ : FREQ_MIN; hi = (uint64_t)r.hi * MHZ; n = r.hi - r.lo > 1400 ? 401 : 201;
     set_sweep(lo, hi, n);
 }
-static void cal_open_wizard(int all)
+static void cal_open_wizard(void)
 {
-    cal_all = (uint8_t)all;
+    cal_slot = (uint8_t)range_target(cal_from);
     cal_step = cal_done = cal_warn = cal_busy = 0;
     cal_sweep();
     view = V_CAL; dirty = 1;
@@ -691,7 +696,7 @@ static void cal_open_wizard(int all)
 static void cal_pick(void)
 {
     cal_from = view == V_CHAN ? V_CHAN : view == V_CHECK ? V_CHECK : V_MENU;
-    cal_open_wizard(0);
+    cal_open_wizard();
 }
 
 /* Is the part in this step clearly the wrong one? 0 no, else what it reads like
@@ -792,16 +797,15 @@ static void zoom_in(int i)
 
 /* ---------- input ---------- */
 static int items(void) { return view == V_MENU ? 6 : view == V_RANGES ? NR : view == V_SET ? 3 : view == V_CALDONE ? 3 : view == V_SAVEASK ? 2 : 0; }
-/* the calibration and its sweep go to a slot of their own (the same slots 0-6 as SAVE and RECALL on the VNA screen),
- * so every range keeps its calibration; opening a range recalls the one it needs */
+/* the calibration and its sweep go to the slot with the range's number (the same slots 0-6 as SAVE and RECALL on the VNA
+ * screen), so every range keeps its calibration; opening a range recalls the one it needs */
 static void save_calibration(void)
 {
     uint64_t cs, ce; int cn;
     if (cal_range(&cs, &ce, &cn)) { save_state = 2; return; }
     set_sweep(cs, ce, cn);                   /* the slot keeps the calibration of the current sweep */
-    int r = store_save_cal();
-    save_state = r < 0 ? 2 : 1;
-    if (r >= 0) saved_slot = (uint8_t)r;
+    save_state = store_save(cal_slot) ? 2 : 1;
+    saved_slot = cal_slot;
     keep_save();
 }
 static void open_item(void)

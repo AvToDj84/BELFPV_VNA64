@@ -51,7 +51,7 @@ typedef struct {
   uint8_t key_wide_last;       // 1: last key takes double width (3 keys)
   // list screens (menu, ranges, settings)
   dt_item_t items[DT_LIST_MAX];
-  uint8_t n_items, sel, numbered;
+  uint8_t n_items, sel, numbered;   // numbered: "0." "1." ... in front of each row
   uint8_t head;          // the first row is this much taller
   const char *note;            // description under the list
   // calibration
