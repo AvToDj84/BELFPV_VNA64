@@ -4,53 +4,73 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MafiaVNA64 web flasher</title>
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<meta name="theme-color" content="#0d0d0d">
 <style>
-  :root { color-scheme: dark; --bg:#0d0d0d; --panel:#181818; --line:#2c2c2c; --text:#eee; --muted:#9a9a9a; --accent:#ffd000; --good:#3ddc84; --bad:#ff6b5e; }
+  :root { color-scheme: dark; --bg:#0d0d0d; --card:#161616; --line:#2a2a2a; --text:#eee; --muted:#9a9a9a; --accent:#ffd000; --good:#3ddc84; --bad:#ff6b5e; --r:12px; }
   * { box-sizing: border-box; }
   body { margin:0; background:var(--bg); color:var(--text); font:16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
-  main { max-width: 640px; margin: 0 auto; padding: 24px 16px 64px; }
-  h1 { font-size: 1.5rem; margin: 0 0 4px; color: var(--accent); }
-  h2 { font-size: 1rem; margin: 0 0 8px; }
-  p { margin: 0 0 12px; }
-  .muted { color: var(--muted); }
-  .top { display:flex; justify-content:space-between; align-items:baseline; gap:12px; }
-  .card { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:16px; margin:16px 0; }
-  ol { margin: 0; padding-left: 1.25rem; } li { margin: 4px 0; }
-  button, .file { font: inherit; border-radius: 6px; border: 1px solid var(--line); background:#222; color:var(--text); padding: 10px 16px; cursor: pointer; }
-  button.primary { background: var(--accent); color:#111; border-color: var(--accent); font-weight: 600; }
-  button:disabled { opacity: .4; cursor: not-allowed; }
-  button:hover:not(:disabled), .file:hover { border-color: var(--accent); }
-  button:focus-visible, .file:focus-within, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  .row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
-  .lang button { padding: 4px 10px; } .lang button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
-  progress { width:100%; height: 14px; accent-color: var(--accent); }
-  #log { font: 13px/1.4 ui-monospace, Menlo, Consolas, monospace; color: var(--muted); white-space: pre-wrap; min-height: 3em; max-height: 14em; overflow:auto; margin:12px 0 0; }
-  .ok { color: var(--good); } .err { color: var(--bad); } .warn { color: var(--accent); }
-  .hide { display: none !important; }
+  main { max-width: 560px; margin: 0 auto; padding: 28px 16px 48px; }
+  header { display:flex; align-items:center; gap:12px; }
+  header img { width:36px; height:36px; border-radius:8px; flex:none; }
+  h1 { font-size:1.35rem; line-height:1.2; margin:0; flex:1; }
+  h2 { font-size:.8rem; font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); margin:0 0 12px; }
+  .lead { color:var(--muted); margin:8px 0 20px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:var(--r); padding:18px; margin:0 0 14px; }
+  .lang { display:flex; border:1px solid var(--line); border-radius:8px; overflow:hidden; }
+  .lang button { border:0; border-radius:0; background:transparent; color:var(--muted); padding:6px 12px; min-height:0; font-size:.85rem; font-weight:600; }
+  .lang button[aria-pressed="true"] { background:var(--accent); color:#111; }
+  ol.steps { list-style:none; margin:0; padding:0; counter-reset:s; }
+  ol.steps li { counter-increment:s; display:flex; gap:12px; align-items:flex-start; padding:6px 0; }
+  ol.steps li::before { content:counter(s); flex:none; width:24px; height:24px; border-radius:50%; background:#262626; color:var(--accent); font-size:.8rem; font-weight:700; display:grid; place-items:center; margin-top:1px; }
+  button, .file { font:inherit; font-weight:600; border-radius:8px; border:1px solid var(--line); background:#222; color:var(--text); padding:0 18px; min-height:44px; cursor:pointer; display:inline-flex; align-items:center; }
+  button.primary { background:var(--accent); color:#111; border-color:var(--accent); }
+  button:disabled { opacity:.35; cursor:not-allowed; }
+  button:hover:not(:disabled):not(.primary), .file:hover { border-color:var(--accent); }
+  button.primary:hover:not(:disabled) { filter:brightness(1.08); }
+  button:focus-visible, .file:focus-within, input:focus-visible, a:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  .file { min-height:36px; font-weight:500; font-size:.9rem; padding:0 12px; }
+  .row { display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
+  .actions button { flex:1 1 140px; }
+  .fw .name { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 10px; }
+  .fw .name b { font-size:1.05rem; }
+  .fw .name span { color:var(--muted); font-size:.9rem; }
+  .sha { margin:6px 0 14px; font:12px/1.4 ui-monospace, Menlo, Consolas, monospace; color:var(--muted); word-break:break-all; }
+  #state { margin:16px 0 0; display:flex; gap:10px; align-items:flex-start; color:var(--muted); }
+  #state::before { content:""; flex:none; width:10px; height:10px; border-radius:50%; background:currentColor; margin-top:7px; }
+  #state.ok { color:var(--good); } #state.err { color:var(--bad); } #state.warn { color:var(--accent); }
+  progress { display:block; width:100%; height:6px; margin-top:12px; appearance:none; border:0; border-radius:3px; background:#2a2a2a; overflow:hidden; }
+  progress::-webkit-progress-bar { background:#2a2a2a; } progress::-webkit-progress-value { background:var(--accent); }
+  progress::-moz-progress-bar { background:var(--accent); }
+  #log { font:12px/1.5 ui-monospace, Menlo, Consolas, monospace; color:var(--muted); white-space:pre-wrap; margin:12px 0 0; max-height:12em; overflow:auto; }
+  #log:empty { display:none; }
+  .ok { color:var(--good); } .err { color:var(--bad); } .warn { color:var(--accent); }
+  .hide { display:none !important; }
   .sr { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
-  code { background:#222; padding: 1px 5px; border-radius: 4px; }
-  .fw dl { display:grid; grid-template-columns: max-content 1fr; gap: 2px 12px; margin: 0; }
-  .fw dt { color: var(--muted); } .fw dd { margin: 0; word-break: break-all; }
-  label.chk { display:flex; gap:8px; align-items:flex-start; margin-top: 8px; }
-  a { color: var(--accent); }
+  label.chk { display:flex; gap:10px; align-items:flex-start; margin-top:14px; padding:12px; border:1px solid var(--line); border-radius:8px; font-size:.9rem; }
+  label.chk input { margin-top:4px; accent-color:var(--accent); }
+  footer { color:var(--muted); font-size:.85rem; }
+  footer p { margin:0 0 10px; }
+  a { color:var(--accent); }
 </style>
 </head>
 <body>
 <main>
-  <div class="top">
+  <header>
+    <img src="favicon.svg" alt="" width="36" height="36">
     <h1>MafiaVNA64 flasher</h1>
     <div class="lang" role="group" aria-label="Language">
       <button type="button" data-lang="en" aria-pressed="true">EN</button>
       <button type="button" data-lang="uk" aria-pressed="false">UK</button>
     </div>
-  </div>
-  <p class="muted" data-t="intro"></p>
+  </header>
+  <p class="lead" data-t="intro"></p>
 
-  <div id="unsupported" class="card hide"><p class="err" data-t="unsupported"></p></div>
+  <div id="unsupported" class="card hide"><p class="err" style="margin:0" data-t="unsupported"></p></div>
 
   <section class="card">
     <h2 data-t="h_steps"></h2>
-    <ol>
+    <ol class="steps">
       <li data-t="s1"></li>
       <li data-t="s2"></li>
       <li data-t="s3"></li>
@@ -59,30 +79,29 @@
 
   <section class="card fw">
     <h2 data-t="h_fw"></h2>
-    <dl>
-      <dt data-t="k_file"></dt><dd id="fw-name">…</dd>
-      <dt data-t="k_size"></dt><dd id="fw-size">…</dd>
-      <dt>SHA-256</dt><dd id="fw-sha">…</dd>
-    </dl>
-    <div class="row" style="margin-top:12px">
+    <div class="name"><b id="fw-name">…</b><span id="fw-meta"></span></div>
+    <div class="sha" id="fw-sha"></div>
+    <div class="row">
       <label class="file"><input id="file" type="file" accept=".bin" class="sr"><span data-t="other"></span></label>
-      <button type="button" id="use-bundled" class="hide" data-t="bundled"></button>
+      <button type="button" id="use-bundled" class="file hide" data-t="bundled"></button>
     </div>
     <label class="chk hide" id="own-wrap"><input type="checkbox" id="own"><span data-t="own"></span></label>
   </section>
 
   <section class="card">
-    <div class="row">
+    <div class="row actions">
       <button type="button" id="connect" class="primary" data-t="connect"></button>
       <button type="button" id="flash" disabled data-t="flash"></button>
     </div>
-    <p id="state" class="muted" style="margin-top:12px" role="status"></p>
+    <p id="state" role="status"></p>
     <progress id="bar" class="hide" max="100" value="0"></progress>
     <pre id="log" aria-live="polite"></pre>
   </section>
 
-  <p class="muted" data-t="foot"></p>
-  <p><a href="https://github.com/BUSHA/MafiaVNA64" target="_blank" rel="noopener">github.com/BUSHA/MafiaVNA64</a></p>
+  <footer>
+    <p data-t="foot"></p>
+    <p><a href="https://github.com/BUSHA/MafiaVNA64" target="_blank" rel="noopener">github.com/BUSHA/MafiaVNA64</a></p>
+  </footer>
 </main>
 
 <script type="module">
@@ -95,7 +114,7 @@ const TXT = {
     h_steps: 'Before you start', s1: 'Plug the device into this computer with a data cable.',
     s2: 'Enter update mode: power it off, hold the jog, power it on, release.',
     s3: 'Press "Connect", pick the device in the list, then "Flash".',
-    h_fw: 'Firmware', k_file: 'File', k_size: 'Size', other: 'Use another file…', bundled: 'Use the bundled firmware',
+    h_fw: 'Firmware', other: 'Use another file…', bundled: 'Use the bundled firmware',
     own: 'This file is not from this project. I know it replaces the firmware and I flash it at my own risk.',
     connect: 'Connect', flash: 'Flash',
     foot: 'The bootloader is never written. If flashing fails, enter update mode again and retry. A backup of the old firmware is not possible. Before you go back to Zeenko\u2019s firmware, run "config erase" in the console. No warranty.',
@@ -112,7 +131,7 @@ const TXT = {
     h_steps: 'Перед початком', s1: 'Підключи прилад до комп’ютера кабелем для даних.',
     s2: 'Режим оновлення: вимкни прилад, затисни джойстик, увімкни, відпусти.',
     s3: 'Натисни «Підключити», обери прилад у списку, потім «Прошити».',
-    h_fw: 'Прошивка', k_file: 'Файл', k_size: 'Розмір', other: 'Інший файл…', bundled: 'Вбудована прошивка',
+    h_fw: 'Прошивка', other: 'Інший файл…', bundled: 'Вбудована прошивка',
     own: 'Цей файл не з цього проєкту. Я знаю, що він замінює прошивку, і прошиваю на свій ризик.',
     connect: 'Підключити', flash: 'Прошити',
     foot: 'Завантажувач не перезаписується. Якщо прошивка не вдалась, увійди в режим оновлення й повтори. Бекап старої прошивки неможливий. Перед поверненням на прошивку Zeenko виконай "config erase" у консолі. Без гарантій.',
@@ -125,6 +144,7 @@ const TXT = {
   },
 };
 let lang = 'en';
+try { const s = localStorage.getItem('lang'); lang = s in TXT ? s : (navigator.language || '').toLowerCase().startsWith('uk') ? 'uk' : 'en'; } catch { /* storage blocked */ }
 const $ = (id) => document.getElementById(id);
 const t = (k) => TXT[lang][k];
 function applyLang() {
@@ -133,12 +153,15 @@ function applyLang() {
   document.querySelectorAll('[data-lang]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.lang === lang)));
   setState(stateKey);
 }
-document.querySelectorAll('[data-lang]').forEach((b) => b.addEventListener('click', () => { lang = b.dataset.lang; applyLang(); }));
+document.querySelectorAll('[data-lang]').forEach((b) => b.addEventListener('click', () => {
+  lang = b.dataset.lang; try { localStorage.setItem('lang', lang); } catch { /* storage blocked */ }
+  applyLang();
+}));
 
 let stateKey = 'idle', stateCls = 'muted';
 function setState(key, cls = 'muted', extra = '') {
   stateKey = key; stateCls = cls;
-  const s = $('state'); s.className = cls; s.style.marginTop = '12px'; s.textContent = t(key) + extra;
+  const s = $('state'); s.className = cls === 'muted' ? '' : cls; s.textContent = t(key) + extra;
 }
 function log(msg, cls = '') { const l = $('log'); const d = document.createElement('div'); if (cls) d.className = cls; d.textContent = msg; l.appendChild(d); l.scrollTop = l.scrollHeight; }
 
@@ -146,9 +169,9 @@ function log(msg, cls = '') { const l = $('log'); const d = document.createEleme
 let image = null, bundled = null, custom = false, link = null, ready = false, busy = false;
 async function show(bytes, name, version) {
   try { image = checkImage(bytes); } catch (e) { image = null; log(e.message, 'err'); }
-  $('fw-name').textContent = name + (version ? ' (' + version + ')' : '');
-  $('fw-size').textContent = bytes.length + ' bytes';
-  $('fw-sha').textContent = await sha256Hex(bytes);
+  $('fw-name').textContent = name;
+  $('fw-meta').textContent = [version, bytes.length + ' bytes'].filter(Boolean).join(' · ');
+  $('fw-sha').textContent = 'SHA-256 ' + await sha256Hex(bytes);
   update();
 }
 async function loadBundled() {
@@ -158,7 +181,7 @@ async function loadBundled() {
     bundled = { bytes: new Uint8Array(await b.arrayBuffer()), version: v.ok ? (await v.text()).trim() : '' };
     custom = false; $('use-bundled').classList.add('hide'); $('own-wrap').classList.add('hide');
     await show(bundled.bytes, 'mafiavna64.bin', bundled.version);
-  } catch { log(t('nofw'), 'warn'); $('fw-name').textContent = '-'; $('fw-size').textContent = '-'; $('fw-sha').textContent = '-'; }
+  } catch { log(t('nofw'), 'warn'); $('fw-name').textContent = '-'; $('fw-meta').textContent = ''; $('fw-sha').textContent = ''; }
 }
 $('file').addEventListener('change', async (e) => {
   const f = e.target.files[0]; if (!f) return;
@@ -178,7 +201,7 @@ function update() {
 // ---- connect
 async function disconnect() { if (link) { const l = link; link = null; await l.close(); } ready = false; update(); }
 $('connect').addEventListener('click', async () => {
-  await disconnect();
+  await disconnect(); $('bar').classList.add('hide'); $('log').textContent = '';
   let port;
   try { port = await navigator.serial.requestPort(); } catch { setState('cancelled'); return; }
   busy = true; update(); setState('checking');
