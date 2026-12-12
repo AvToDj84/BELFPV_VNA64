@@ -38,6 +38,10 @@ python3 bootload_firmware.py -s /dev/cu.usbmodemXXXX -f fw/mafiavna64.bin
 
 The firmware never touches the bootloader.
 
+### Web flasher
+
+No Python needed: <https://busha.github.io/MafiaVNA64/> flashes the newest release from a browser with Web Serial (Chrome, Edge or Opera on a computer). Enter update mode, press "Connect", pick the device, press "Flash". It writes the same bytes as `bootload_firmware.py` (checked in `web/test.mjs`). It cannot make a backup: the update mode of the bootloader can only write flash, not read it ([LiteVNA User Guide](https://www.rcscomponents.kiev.ua/datasheets/LiteVNA_User-Guide.pdf), "Register descriptions (DFU mode)"). The page lives in `web/`.
+
 ## Building
 
 You need the [Arm GNU Toolchain](https://developer.arm.com/downloads/-/arm-gnu-toolchain-downloads) (tested with 16.2; gcc 8 does not build it).

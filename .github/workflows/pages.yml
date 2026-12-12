@@ -1,0 +1,63 @@
+name: Web flasher
+
+# Publishes web/ (the browser flasher) on GitHub Pages together with the newest
+# non-pre-release firmware. It runs after a Release is built, when web/ changes on main,
+# or by hand. The firmware file is copied from the Release, so the Pages site and the
+# Release always carry the same image.
+on:
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
+  push:
+    branches: [main]
+    paths: ['web/**', '.github/workflows/pages.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    # after a Release run only if that run worked
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Test the flasher against the protocol mock
+        run: |
+          # the newest release image is the test input too
+          tag=$(gh release view --json tagName --jq .tagName)
+          mkdir -p fw && gh release download "$tag" --pattern 'mafiavna64-*.bin' --output fw/mafiavna64.bin
+          node web/test.mjs fw/mafiavna64.bin
+
+      - name: Assemble the site
+        run: |
+          tag=$(gh release view --json tagName --jq .tagName)
+          mkdir -p _site
+          cp web/index.html web/flasher.js _site/
+          cp fw/mafiavna64.bin _site/mafiavna64.bin
+          echo "$tag" > _site/version.txt
+          # the image must match the checksum published with the Release
+          gh release download "$tag" --pattern '*.sha256' --output expected.sha256
+          want=$(cut -d' ' -f1 expected.sha256); have=$(sha256sum _site/mafiavna64.bin | cut -d' ' -f1)
+          [ "$want" = "$have" ] || { echo "checksum mismatch: $want vs $have"; exit 1; }
+          echo "$have  mafiavna64.bin" > _site/mafiavna64.bin.sha256
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4

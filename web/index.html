@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MafiaVNA64 web flasher</title>
+<style>
+  :root { color-scheme: dark; --bg:#0d0d0d; --panel:#181818; --line:#2c2c2c; --text:#eee; --muted:#9a9a9a; --accent:#ffd000; --good:#3ddc84; --bad:#ff6b5e; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 640px; margin: 0 auto; padding: 24px 16px 64px; }
+  h1 { font-size: 1.5rem; margin: 0 0 4px; color: var(--accent); }
+  h2 { font-size: 1rem; margin: 0 0 8px; }
+  p { margin: 0 0 12px; }
+  .muted { color: var(--muted); }
+  .top { display:flex; justify-content:space-between; align-items:baseline; gap:12px; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:16px; margin:16px 0; }
+  ol { margin: 0; padding-left: 1.25rem; } li { margin: 4px 0; }
+  button, .file { font: inherit; border-radius: 6px; border: 1px solid var(--line); background:#222; color:var(--text); padding: 10px 16px; cursor: pointer; }
+  button.primary { background: var(--accent); color:#111; border-color: var(--accent); font-weight: 600; }
+  button:disabled { opacity: .4; cursor: not-allowed; }
+  button:hover:not(:disabled), .file:hover { border-color: var(--accent); }
+  button:focus-visible, .file:focus-within, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  .lang button { padding: 4px 10px; } .lang button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+  progress { width:100%; height: 14px; accent-color: var(--accent); }
+  #log { font: 13px/1.4 ui-monospace, Menlo, Consolas, monospace; color: var(--muted); white-space: pre-wrap; min-height: 3em; max-height: 14em; overflow:auto; margin:12px 0 0; }
+  .ok { color: var(--good); } .err { color: var(--bad); } .warn { color: var(--accent); }
+  .hide { display: none !important; }
+  .sr { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
+  code { background:#222; padding: 1px 5px; border-radius: 4px; }
+  .fw dl { display:grid; grid-template-columns: max-content 1fr; gap: 2px 12px; margin: 0; }
+  .fw dt { color: var(--muted); } .fw dd { margin: 0; word-break: break-all; }
+  label.chk { display:flex; gap:8px; align-items:flex-start; margin-top: 8px; }
+  a { color: var(--accent); }
+</style>
+</head>
+<body>
+<main>
+  <div class="top">
+    <h1>MafiaVNA64 flasher</h1>
+    <div class="lang" role="group" aria-label="Language">
+      <button type="button" data-lang="en" aria-pressed="true">EN</button>
+      <button type="button" data-lang="uk" aria-pressed="false">UK</button>
+    </div>
+  </div>
+  <p class="muted" data-t="intro"></p>
+
+  <div id="unsupported" class="card hide"><p class="err" data-t="unsupported"></p></div>
+
+  <section class="card">
+    <h2 data-t="h_steps"></h2>
+    <ol>
+      <li data-t="s1"></li>
+      <li data-t="s2"></li>
+      <li data-t="s3"></li>
+    </ol>
+  </section>
+
+  <section class="card fw">
+    <h2 data-t="h_fw"></h2>
+    <dl>
+      <dt data-t="k_file"></dt><dd id="fw-name">…</dd>
+      <dt data-t="k_size"></dt><dd id="fw-size">…</dd>
+      <dt>SHA-256</dt><dd id="fw-sha">…</dd>
+    </dl>
+    <div class="row" style="margin-top:12px">
+      <label class="file"><input id="file" type="file" accept=".bin" class="sr"><span data-t="other"></span></label>
+      <button type="button" id="use-bundled" class="hide" data-t="bundled"></button>
+    </div>
+    <label class="chk hide" id="own-wrap"><input type="checkbox" id="own"><span data-t="own"></span></label>
+  </section>
+
+  <section class="card">
+    <div class="row">
+      <button type="button" id="connect" class="primary" data-t="connect"></button>
+      <button type="button" id="flash" disabled data-t="flash"></button>
+    </div>
+    <p id="state" class="muted" style="margin-top:12px" role="status"></p>
+    <progress id="bar" class="hide" max="100" value="0"></progress>
+    <pre id="log" aria-live="polite"></pre>
+  </section>
+
+  <p class="muted" data-t="foot"></p>
+</main>
+
+<script type="module">
+import { Link, probe, serialNumber, flash, checkImage, sha256Hex, APP_ADDR } from './flasher.js';
+
+const TXT = {
+  en: {
+    intro: 'Flash the LiteVNA 64 from the browser. No driver, no Python.',
+    unsupported: 'This browser has no Web Serial. Use Chrome, Edge or Opera on a computer.',
+    h_steps: 'Before you start', s1: 'Plug the device into this computer with a data cable.',
+    s2: 'Enter update mode: power it off, hold the jog, power it on, release.',
+    s3: 'Press "Connect", pick the device in the list, then "Flash".',
+    h_fw: 'Firmware', k_file: 'File', k_size: 'Size', other: 'Use another file…', bundled: 'Use the bundled firmware',
+    own: 'This file is not from this project. I know it replaces the firmware and I flash it at my own risk.',
+    connect: 'Connect', flash: 'Flash',
+    foot: 'The bootloader is never written. If something goes wrong, enter update mode again and retry. The update mode cannot read the old firmware back, so no backup is possible from here. To return to Zeenko\u2019s firmware, run "config erase" in this firmware\u2019s console first, then flash their file with "Use another file". No warranty.',
+    idle: 'Not connected.', checking: 'Checking the device…', ready: 'Update mode found. Ready to flash.',
+    notboot: 'The device is not in update mode. Power it off, hold the jog, power it on, release. Then press "Connect" again.',
+    nores: 'The device did not answer. Check the cable and the update mode, then try again.',
+    flashing: 'Flashing. Do not unplug the device.', done: 'Done. The device restarts into the new firmware.',
+    failed: 'Failed: ', nofw: 'The bundled firmware could not be loaded. Choose a file.', cancelled: 'No device chosen.',
+    port: 'Serial port opened.', sn: 'Chip serial: ', wrote: 'Wrote bytes: ',
+  },
+  uk: {
+    intro: 'Прошивка LiteVNA 64 з браузера. Без драйверів і Python.',
+    unsupported: 'Цей браузер не має Web Serial. Користуйся Chrome, Edge або Opera на комп’ютері.',
+    h_steps: 'Перед початком', s1: 'Підключи прилад до комп’ютера кабелем для даних.',
+    s2: 'Режим оновлення: вимкни прилад, затисни джойстик, увімкни, відпусти.',
+    s3: 'Натисни «Підключити», обери прилад у списку, потім «Прошити».',
+    h_fw: 'Прошивка', k_file: 'Файл', k_size: 'Розмір', other: 'Інший файл…', bundled: 'Вбудована прошивка',
+    own: 'Цей файл не з цього проєкту. Я знаю, що він замінює прошивку, і прошиваю на свій ризик.',
+    connect: 'Підключити', flash: 'Прошити',
+    foot: 'Завантажувач не перезаписується. Якщо щось пішло не так, увійди в режим оновлення знову й повтори. Режим оновлення не вміє читати стару прошивку назад, тому бекап звідси неможливий. Щоб повернути прошивку Zeenko, спочатку виконай "config erase" у консолі цієї прошивки, потім проший їхній файл через "Інший файл". Без гарантій.',
+    idle: 'Не підключено.', checking: 'Перевіряю прилад…', ready: 'Режим оновлення є. Готово до прошивки.',
+    notboot: 'Прилад не в режимі оновлення. Вимкни, затисни джойстик, увімкни, відпусти. Потім натисни «Підключити» ще раз.',
+    nores: 'Прилад не відповів. Перевір кабель і режим оновлення та спробуй ще раз.',
+    flashing: 'Прошиваю. Не відключай прилад.', done: 'Готово. Прилад перезапускається з новою прошивкою.',
+    failed: 'Помилка: ', nofw: 'Вбудовану прошивку не вдалося завантажити. Обери файл.', cancelled: 'Прилад не обрано.',
+    port: 'Порт відкрито.', sn: 'Серійний номер чипа: ', wrote: 'Записано байтів: ',
+  },
+};
+let lang = 'en';
+const $ = (id) => document.getElementById(id);
+const t = (k) => TXT[lang][k];
+function applyLang() {
+  document.documentElement.lang = lang;
+  document.querySelectorAll('[data-t]').forEach((e) => { e.textContent = t(e.dataset.t); });
+  document.querySelectorAll('[data-lang]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.lang === lang)));
+  setState(stateKey);
+}
+document.querySelectorAll('[data-lang]').forEach((b) => b.addEventListener('click', () => { lang = b.dataset.lang; applyLang(); }));
+
+let stateKey = 'idle', stateCls = 'muted';
+function setState(key, cls = 'muted', extra = '') {
+  stateKey = key; stateCls = cls;
+  const s = $('state'); s.className = cls; s.style.marginTop = '12px'; s.textContent = t(key) + extra;
+}
+function log(msg, cls = '') { const l = $('log'); const d = document.createElement('div'); if (cls) d.className = cls; d.textContent = msg; l.appendChild(d); l.scrollTop = l.scrollHeight; }
+
+// ---- the firmware: bundled (same site) or a file the user picks
+let image = null, bundled = null, custom = false, link = null, ready = false, busy = false;
+async function show(bytes, name, version) {
+  try { image = checkImage(bytes); } catch (e) { image = null; log(e.message, 'err'); }
+  $('fw-name').textContent = name + (version ? ' (' + version + ')' : '');
+  $('fw-size').textContent = bytes.length + ' bytes';
+  $('fw-sha').textContent = await sha256Hex(bytes);
+  update();
+}
+async function loadBundled() {
+  try {
+    const [b, v] = await Promise.all([fetch('mafiavna64.bin', { cache: 'no-cache' }), fetch('version.txt', { cache: 'no-cache' })]);
+    if (!b.ok) throw new Error(String(b.status));
+    bundled = { bytes: new Uint8Array(await b.arrayBuffer()), version: v.ok ? (await v.text()).trim() : '' };
+    custom = false; $('use-bundled').classList.add('hide'); $('own-wrap').classList.add('hide');
+    await show(bundled.bytes, 'mafiavna64.bin', bundled.version);
+  } catch { log(t('nofw'), 'warn'); $('fw-name').textContent = '-'; $('fw-size').textContent = '-'; $('fw-sha').textContent = '-'; }
+}
+$('file').addEventListener('change', async (e) => {
+  const f = e.target.files[0]; if (!f) return;
+  custom = true; $('own').checked = false; $('own-wrap').classList.remove('hide'); $('use-bundled').classList.toggle('hide', !bundled);
+  await show(new Uint8Array(await f.arrayBuffer()), f.name, '');
+});
+$('use-bundled').addEventListener('click', loadBundled);
+$('own').addEventListener('change', update);
+
+function update() {
+  $('flash').disabled = busy || !ready || !image || (custom && !$('own').checked);
+  $('flash').className = $('flash').disabled ? '' : 'primary';
+  $('connect').className = ready ? '' : 'primary';
+  $('connect').disabled = busy;
+}
+
+// ---- connect
+async function disconnect() { if (link) { const l = link; link = null; await l.close(); } ready = false; update(); }
+$('connect').addEventListener('click', async () => {
+  await disconnect();
+  let port;
+  try { port = await navigator.serial.requestPort(); } catch { setState('cancelled'); return; }
+  busy = true; update(); setState('checking');
+  try {
+    link = new Link(port); await link.open(); log(t('port'));
+    const p = await probe(link);
+    if (!p) { setState('nores', 'err'); await disconnect(); }
+    else if (!p.bootloader) { setState('notboot', 'warn'); await disconnect(); }
+    else {
+      const sn = await serialNumber(link); if (sn) log(t('sn') + sn);
+      ready = true; setState('ready', 'ok');
+    }
+  } catch (e) { setState('failed', 'err', e.message); await disconnect(); }
+  busy = false; update();
+});
+if (navigator.serial) navigator.serial.addEventListener('disconnect', () => { if (!busy) { disconnect(); setState('idle'); } });
+
+// ---- flash
+$('flash').addEventListener('click', async () => {
+  if (!link || !image) return;
+  busy = true; update(); setState('flashing', 'warn'); $('bar').classList.remove('hide'); $('bar').value = 0;
+  try {
+    await flash(link, image, (done, total) => { $('bar').value = Math.round(done * 100 / total); });
+    log(t('wrote') + image.length + ' @ 0x' + APP_ADDR.toString(16), 'ok');
+    setState('done', 'ok');
+  } catch (e) { setState('failed', 'err', e.message); }
+  await disconnect(); busy = false; update();
+});
+
+if (!navigator.serial) $('unsupported').classList.remove('hide');
+applyLang(); loadBundled();
+</script>
+</body>
+</html>
