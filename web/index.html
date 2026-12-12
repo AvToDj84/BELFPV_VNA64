@@ -6,11 +6,12 @@
 <title>MafiaVNA64 web flasher</title>
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <meta name="theme-color" content="#0d0d0d">
+<meta name="description" content="Firmware for the LiteVNA 64 for quick FPV antenna checks, with a flasher that works in the browser.">
 <style>
   :root { color-scheme: dark; --bg:#0d0d0d; --card:#161616; --line:#2a2a2a; --text:#eee; --muted:#9a9a9a; --accent:#ffd000; --good:#3ddc84; --bad:#ff6b5e; --r:12px; }
   * { box-sizing: border-box; }
   body { margin:0; background:var(--bg); color:var(--text); font:16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
-  main { max-width: 560px; margin: 0 auto; padding: 28px 16px 48px; }
+  main { max-width: 760px; margin: 0 auto; padding: 28px 16px 48px; }
   header { display:flex; align-items:center; gap:12px; }
   header img { width:36px; height:36px; border-radius:8px; flex:none; }
   h1 { font-size:1.35rem; line-height:1.2; margin:0; flex:1; }
@@ -49,6 +50,27 @@
   .sr { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
   label.chk { display:flex; gap:10px; align-items:flex-start; margin-top:14px; padding:12px; border:1px solid var(--line); border-radius:8px; font-size:.9rem; }
   label.chk input { margin-top:4px; accent-color:var(--accent); }
+  .hero { margin: 8px 0 22px; }
+  .hero .lead { font-size:1.05rem; color:var(--text); margin:14px 0 10px; }
+  .tested { margin:0 0 16px; padding:10px 14px; border:1px solid var(--line); border-radius:8px; background:var(--card); color:var(--muted); font-size:.9rem; }
+  .btn { font-weight:600; border-radius:8px; border:1px solid var(--line); background:#222; color:var(--text); padding:0 18px; min-height:44px; display:inline-flex; align-items:center; justify-content:center; text-decoration:none; }
+  .btn.primary { background:var(--accent); color:#111; border-color:var(--accent); }
+  .btn:hover:not(.primary) { border-color:var(--accent); }
+  .btn.primary:hover { filter:brightness(1.08); }
+  .shots { display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:12px; margin:18px 0 0; padding:0; list-style:none; }
+  .shots figure { margin:0; }
+  .shots img { display:block; width:100%; height:auto; border-radius:10px; border:1px solid var(--line); background:#000; }
+  .shots figcaption { margin-top:6px; font-size:.8rem; color:var(--muted); text-align:center; }
+  section.block { margin:28px 0 0; }
+  section.block > h2 { margin-bottom:14px; }
+  .features { display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:12px; margin:0; padding:0; list-style:none; }
+  .features li { background:var(--card); border:1px solid var(--line); border-radius:var(--r); padding:14px 16px; }
+  .features b { display:block; margin-bottom:4px; color:var(--accent); }
+  .features span { color:var(--muted); font-size:.92rem; }
+  .note { margin:0 0 14px; color:var(--muted); font-size:.9rem; }
+  .warnlist { margin:0; padding-left:1.1rem; color:var(--muted); font-size:.92rem; }
+  .warnlist li { margin:4px 0; }
+  .warnlist li:first-child { color:var(--text); }
   footer { color:var(--muted); font-size:.85rem; }
   footer p { margin:0 0 10px; }
   a { color:var(--accent); }
@@ -58,49 +80,92 @@
 <main>
   <header>
     <img src="favicon.svg" alt="" width="36" height="36">
-    <h1>MafiaVNA64 flasher</h1>
+    <h1>MafiaVNA64</h1>
     <div class="lang" role="group" aria-label="Language">
       <button type="button" data-lang="en" aria-pressed="true">EN</button>
       <button type="button" data-lang="uk" aria-pressed="false">UK</button>
     </div>
   </header>
-  <p class="lead" data-t="intro"></p>
 
-  <div id="unsupported" class="card hide"><p class="err" style="margin:0" data-t="unsupported"></p></div>
-
-  <section class="card">
-    <h2 data-t="h_steps"></h2>
-    <ol class="steps">
-      <li data-t="s1"></li>
-      <li data-t="s2"></li>
-      <li data-t="s3"></li>
-    </ol>
-  </section>
-
-  <section class="card fw">
-    <h2 data-t="h_fw"></h2>
-    <div class="name"><b id="fw-name">…</b><span id="fw-meta"></span></div>
-    <div class="sha" id="fw-sha"></div>
+  <section class="hero">
+    <p class="lead" data-t="intro"></p>
+    <p class="tested" data-t="tested"></p>
     <div class="row">
-      <label class="file"><input id="file" type="file" accept=".bin" class="sr"><span data-t="other"></span></label>
-      <button type="button" id="use-bundled" class="file hide" data-t="bundled"></button>
+      <a class="btn primary" href="#flash" data-t="b_flash"></a>
+      <a class="btn" href="https://github.com/BUSHA/MafiaVNA64/releases" target="_blank" rel="noopener" data-t="b_rel"></a>
+      <a class="btn" href="https://github.com/BUSHA/MafiaVNA64" target="_blank" rel="noopener" data-t="b_src"></a>
     </div>
-    <label class="chk hide" id="own-wrap"><input type="checkbox" id="own"><span data-t="own"></span></label>
+    <ul class="shots">
+      <li><figure><img src="screens/check.png" width="320" height="480" loading="lazy" data-alt="c_check" alt=""><figcaption data-t="c_check"></figcaption></figure></li>
+      <li><figure><img src="screens/channels.png" width="320" height="480" loading="lazy" data-alt="c_chan" alt=""><figcaption data-t="c_chan"></figcaption></figure></li>
+      <li><figure><img src="screens/ranges.png" width="320" height="480" loading="lazy" data-alt="c_ranges" alt=""><figcaption data-t="c_ranges"></figcaption></figure></li>
+    </ul>
   </section>
 
-  <section class="card">
-    <div class="row actions">
-      <button type="button" id="connect" class="primary" data-t="connect"></button>
-      <button type="button" id="flash" disabled data-t="flash"></button>
-    </div>
-    <p id="state" role="status"></p>
-    <progress id="bar" class="hide" max="100" value="0"></progress>
-    <pre id="log" aria-live="polite"></pre>
+  <section class="block">
+    <h2 data-t="h_what"></h2>
+    <ul class="features">
+      <li><b data-t="f1t"></b><span data-t="f1d"></span></li>
+      <li><b data-t="f2t"></b><span data-t="f2d"></span></li>
+      <li><b data-t="f3t"></b><span data-t="f3d"></span></li>
+      <li><b data-t="f4t"></b><span data-t="f4d"></span></li>
+      <li><b data-t="f5t"></b><span data-t="f5d"></span></li>
+      <li><b data-t="f6t"></b><span data-t="f6d"></span></li>
+    </ul>
+    <ul class="shots">
+      <li><figure><img src="screens/menu.png" width="320" height="480" loading="lazy" data-alt="c_menu" alt=""><figcaption data-t="c_menu"></figcaption></figure></li>
+      <li><figure><img src="screens/calibrate.png" width="320" height="480" loading="lazy" data-alt="c_cal" alt=""><figcaption data-t="c_cal"></figcaption></figure></li>
+      <li><figure><img src="screens/about.png" width="320" height="480" loading="lazy" data-alt="c_about" alt=""><figcaption data-t="c_about"></figcaption></figure></li>
+    </ul>
   </section>
 
-  <footer>
-    <p data-t="foot"></p>
-    <p><a href="https://github.com/BUSHA/MafiaVNA64" target="_blank" rel="noopener">github.com/BUSHA/MafiaVNA64</a></p>
+  <section class="block">
+    <h2 data-t="h_hw"></h2>
+    <div class="card">
+      <ul class="warnlist">
+        <li data-t="hw1"></li><li data-t="hw2"></li><li data-t="hw3"></li><li data-t="hw4"></li><li data-t="hw5"></li><li data-t="hw6"></li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="block" id="flash">
+    <h2 data-t="h_flashsec"></h2>
+    <div id="unsupported" class="card hide"><p class="err" style="margin:0" data-t="unsupported"></p></div>
+
+    <div class="card">
+      <h2 data-t="h_steps"></h2>
+      <ol class="steps">
+        <li data-t="s1"></li>
+        <li data-t="s2"></li>
+        <li data-t="s3"></li>
+      </ol>
+    </div>
+
+    <div class="card fw">
+      <h2 data-t="h_fw"></h2>
+      <div class="name"><b id="fw-name">…</b><span id="fw-meta"></span></div>
+      <div class="sha" id="fw-sha"></div>
+      <div class="row">
+        <label class="file"><input id="file" type="file" accept=".bin" class="sr"><span data-t="other"></span></label>
+        <button type="button" id="use-bundled" class="file hide" data-t="bundled"></button>
+      </div>
+      <label class="chk hide" id="own-wrap"><input type="checkbox" id="own"><span data-t="own"></span></label>
+    </div>
+
+    <div class="card">
+      <p class="note" data-t="flash_note"></p>
+      <div class="row actions">
+        <button type="button" id="connect" class="primary" data-t="connect"></button>
+        <button type="button" id="flash" disabled data-t="flash"></button>
+      </div>
+      <p id="state" role="status"></p>
+      <progress id="bar" class="hide" max="100" value="0"></progress>
+      <pre id="log" aria-live="polite"></pre>
+    </div>
+  </section>
+
+  <footer class="block">
+    <p data-t="credits"></p>
   </footer>
 </main>
 
@@ -109,7 +174,40 @@ import { Link, probe, serialNumber, flash, checkImage, sha256Hex, APP_ADDR } fro
 
 const TXT = {
   en: {
-    intro: 'Flash the LiteVNA 64 from the browser.',
+    intro: 'Firmware for the LiteVNA 64 to check FPV antennas quickly: best frequency, SWR, working band, channel table and easy calibration.',
+    tested: 'Tested only on the LiteVNA 64 (Zeenko ZN-406), HW version 64-0.3.2. Other units and versions are not tested.',
+    b_flash: 'Flash the firmware',
+    b_rel: 'Releases',
+    b_src: 'Source code',
+    h_flashsec: 'Flash from the browser',
+    flash_note: 'Only for the LiteVNA 64 ZN-406, HW version 64-0.3.2. On other hardware you flash at your own risk.',
+    h_what: 'What it does',
+    f1t: 'Antenna check',
+    f1d: 'Best frequency, SWR with a rating, the band where SWR is 2 or less, and a graph. Tap a band to zoom in.',
+    f2t: 'Channel table',
+    f2d: 'The 5.8 GHz table (A, B, E, F, R, L, X) and a 1.2 GHz set, coloured by SWR.',
+    f3t: 'Guided calibration',
+    f3d: 'OPEN, SHORT and LOAD on port 1, with on-screen steps for each part.',
+    f4t: 'One calibration per range',
+    f4d: 'All frequencies, 50-1000 MHz, 1-2 GHz, 2-4 GHz, 4.90-6.30 GHz and two custom ranges. Each has its own flash slot, 0 to 6, and comes back when you pick the range. The slots are the same as RECALL on the VNA screen.',
+    f5t: 'It remembers',
+    f5d: 'Calibrations, custom ranges, the chosen range and the language stay after power off.',
+    f6t: 'Still a VNA',
+    f6d: 'The ordinary VNA screen is still there. English and Ukrainian.',
+    c_check: 'Antenna check',
+    c_chan: 'Channel table',
+    c_ranges: 'Ranges and their slots',
+    c_menu: 'Main menu',
+    c_cal: 'Calibration',
+    c_about: 'About',
+    h_hw: 'Hardware and warnings',
+    hw1: 'Tested only on the LiteVNA 64 (Zeenko ZN-406), HW version 64-0.3.2. Other units and versions are not tested.',
+    hw2: 'No warranty. You flash at your own risk.',
+    hw3: 'Saving a calibration writes to flash and may erase the stock firmware\u2019s calibration.',
+    hw4: 'The bootloader is never written. If flashing fails, enter update mode again and retry.',
+    hw5: 'No backup is possible: the update mode cannot read the old firmware back.',
+    hw6: 'Before you go back to Zeenko\u2019s firmware, run "config erase" in the console.',
+    credits: 'Based on AetherVNA, NanoVNA-DipStick and NanoVNA-D, all GPL-3.0-or-later. An independent project, not affiliated with Zeenko.',
     unsupported: 'This browser has no Web Serial. Use Chrome, Edge or Opera on a computer.',
     h_steps: 'Before you start', s1: 'Plug the device into this computer with a data cable.',
     s2: 'Enter update mode: power it off, hold the jog, power it on, release.',
@@ -117,7 +215,6 @@ const TXT = {
     h_fw: 'Firmware', other: 'Use another file…', bundled: 'Use the bundled firmware',
     own: 'This file is not from this project. I know it replaces the firmware and I flash it at my own risk.',
     connect: 'Connect', flash: 'Flash',
-    foot: 'The bootloader is never written. If flashing fails, enter update mode again and retry. A backup of the old firmware is not possible. Before you go back to Zeenko\u2019s firmware, run "config erase" in the console. No warranty.',
     idle: 'Not connected.', checking: 'Checking the device…', ready: 'Update mode found. Ready to flash.',
     notboot: 'The device is not in update mode. Power it off, hold the jog, power it on, release. Then press "Connect" again.',
     nores: 'The device did not answer. Check the cable and the update mode, then try again.',
@@ -126,7 +223,40 @@ const TXT = {
     port: 'Serial port opened.', sn: 'Chip serial: ', wrote: 'Wrote bytes: ',
   },
   uk: {
-    intro: 'Прошивка LiteVNA 64 з браузера.',
+    intro: 'Прошивка для LiteVNA 64, щоб швидко перевіряти FPV-антени: найкраща частота, КСХ, робоча смуга, таблиця каналів і зручне калібрування.',
+    tested: 'Перевірено тільки на LiteVNA 64 (Zeenko ZN-406), HW version 64-0.3.2. Інші прилади та версії не перевірені.',
+    b_flash: 'Прошити',
+    b_rel: 'Релізи',
+    b_src: 'Вихідний код',
+    h_flashsec: 'Прошивка з браузера',
+    flash_note: 'Тільки для LiteVNA 64 ZN-406, HW version 64-0.3.2. На іншому залізі прошиваєш на свій ризик.',
+    h_what: 'Що вона вміє',
+    f1t: 'Перевірка антени',
+    f1d: 'Найкраща частота, КСХ з оцінкою, смуга, де КСХ не більше 2, і графік. Торкнись смуги, щоб збільшити.',
+    f2t: 'Таблиця каналів',
+    f2d: 'Таблиця 5.8 ГГц (A, B, E, F, R, L, X) і набір 1.2 ГГц, колір за КСХ.',
+    f3t: 'Калібрування з підказками',
+    f3d: 'OPEN, SHORT і LOAD на порту 1, на екрані видно крок для кожної деталі.',
+    f4t: 'Калібрування для кожного діапазону',
+    f4d: 'Усі частоти, 50-1000 МГц, 1-2 ГГц, 2-4 ГГц, 4.90-6.30 ГГц і два власні. Кожен має свій слот флешу, від 0 до 6, і повертається, коли обираєш діапазон. Слоти ті самі, що й RECALL на екрані VNA.',
+    f5t: 'Пам\u2019ятає',
+    f5d: 'Калібрування, власні діапазони, обраний діапазон і мова лишаються після вимкнення.',
+    f6t: 'Усе ще VNA',
+    f6d: 'Звичайний екран VNA лишається. Англійська та українська.',
+    c_check: 'Перевірка антени',
+    c_chan: 'Таблиця каналів',
+    c_ranges: 'Діапазони та їхні слоти',
+    c_menu: 'Головне меню',
+    c_cal: 'Калібрування',
+    c_about: 'Про прилад',
+    h_hw: 'Залізо і застереження',
+    hw1: 'Перевірено тільки на LiteVNA 64 (Zeenko ZN-406), HW version 64-0.3.2. Інші прилади та версії не перевірені.',
+    hw2: 'Без гарантій. Прошиваєш на свій ризик.',
+    hw3: 'Збереження калібрування пише у флеш і може стерти калібрування штатної прошивки.',
+    hw4: 'Завантажувач не перезаписується. Якщо прошивка не вдалась, увійди в режим оновлення й повтори.',
+    hw5: 'Бекап неможливий: режим оновлення не вміє читати стару прошивку назад.',
+    hw6: 'Перед поверненням на прошивку Zeenko виконай "config erase" у консолі.',
+    credits: 'Основа: AetherVNA, NanoVNA-DipStick і NanoVNA-D, усі GPL-3.0-or-later. Незалежний проєкт, не пов\u2019язаний із Zeenko.',
     unsupported: 'Цей браузер не має Web Serial. Користуйся Chrome, Edge або Opera на комп’ютері.',
     h_steps: 'Перед початком', s1: 'Підключи прилад до комп’ютера кабелем для даних.',
     s2: 'Режим оновлення: вимкни прилад, затисни джойстик, увімкни, відпусти.',
@@ -134,7 +264,6 @@ const TXT = {
     h_fw: 'Прошивка', other: 'Інший файл…', bundled: 'Вбудована прошивка',
     own: 'Цей файл не з цього проєкту. Я знаю, що він замінює прошивку, і прошиваю на свій ризик.',
     connect: 'Підключити', flash: 'Прошити',
-    foot: 'Завантажувач не перезаписується. Якщо прошивка не вдалась, увійди в режим оновлення й повтори. Бекап старої прошивки неможливий. Перед поверненням на прошивку Zeenko виконай "config erase" у консолі. Без гарантій.',
     idle: 'Не підключено.', checking: 'Перевіряю прилад…', ready: 'Режим оновлення є. Готово до прошивки.',
     notboot: 'Прилад не в режимі оновлення. Вимкни, затисни джойстик, увімкни, відпусти. Потім натисни «Підключити» ще раз.',
     nores: 'Прилад не відповів. Перевір кабель і режим оновлення та спробуй ще раз.',
@@ -150,6 +279,7 @@ const t = (k) => TXT[lang][k];
 function applyLang() {
   document.documentElement.lang = lang;
   document.querySelectorAll('[data-t]').forEach((e) => { e.textContent = t(e.dataset.t); });
+  document.querySelectorAll('[data-alt]').forEach((e) => { e.alt = t(e.dataset.alt); });
   document.querySelectorAll('[data-lang]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.lang === lang)));
   setState(stateKey);
 }

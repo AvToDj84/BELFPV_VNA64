@@ -10,7 +10,7 @@ on:
     types: [completed]
   push:
     branches: [main]
-    paths: ['web/**', '.github/workflows/pages.yml']
+    paths: ['web/**', 'docs/screens/**', '.github/workflows/pages.yml']
   workflow_dispatch:
 
 permissions:
@@ -47,6 +47,7 @@ jobs:
           tag=$(gh release view --json tagName --jq .tagName)
           mkdir -p _site
           cp web/index.html web/flasher.js web/favicon.svg _site/
+          mkdir -p _site/screens && cp docs/screens/*.png _site/screens/
           cp fw/mafiavna64.bin _site/mafiavna64.bin
           echo "$tag" > _site/version.txt
           # the image must match the checksum published with the Release

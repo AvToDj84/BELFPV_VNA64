@@ -2,11 +2,17 @@
 
 Firmware for the **LiteVNA 64** made for quick FPV antenna checks. English by default, Ukrainian in Settings.
 
-[Українською нижче](#українською)
+[Українською нижче](#українською) · [Web page with the flasher](https://busha.github.io/MafiaVNA64/)
 
-| Antenna check | Channel table | About |
+**Tested only on the LiteVNA 64 (Zeenko ZN-406), HW version 64-0.3.2.** Other units and versions are not tested.
+
+| Antenna check | Channel table | Ranges and their slots |
 |---|---|---|
-| ![Antenna check](docs/screens/check.png) | ![Channel table](docs/screens/channels.png) | ![About](docs/screens/about.png) |
+| ![Antenna check](docs/screens/check.png) | ![Channel table](docs/screens/channels.png) | ![Ranges](docs/screens/ranges.png) |
+
+| Main menu | Calibration | About |
+|---|---|---|
+| ![Main menu](docs/screens/menu.png) | ![Calibration](docs/screens/calibrate.png) | ![About](docs/screens/about.png) |
 
 *Screenshots from the simulator, the antenna data is artificial.*
 
@@ -20,7 +26,7 @@ Firmware for the **LiteVNA 64** made for quick FPV antenna checks. English by de
 
 ## Warning
 
-- Only for the **LiteVNA 64** (Zeenko). Tested on one unit, hardware revision 2.
+- Only for the **LiteVNA 64** (Zeenko ZN-406). **Tested on one unit only: HW version 64-0.3.2.** Other units and versions are not tested.
 - **No warranty. Flash at your own risk.**
 - Saving a calibration or settings writes to flash and **may erase the stock firmware's calibration**.
 - Before you go back to the stock firmware, run `config erase` in the console (see [NOTES.md](NOTES.md)).
@@ -54,14 +60,16 @@ Screen simulator: `cd sim && ./run.sh` (Linux, `gcc -m32`).
 
 ## Українською
 
-Прошивка для **LiteVNA 64**, щоб швидко перевіряти FPV-антени. Англійська мова за замовчуванням, українська в налаштуваннях.
+Прошивка для **LiteVNA 64**, щоб швидко перевіряти FPV-антени. Англійська мова за замовчуванням, українська в налаштуваннях. [Сторінка з прошивачем](https://busha.github.io/MafiaVNA64/).
+
+**Перевірено тільки на LiteVNA 64 (Zeenko ZN-406), HW version 64-0.3.2.**
 
 - **Перевірка антени:** найкраща частота, КСХ, де антена працює, графік.
 - **Канали:** таблиця 5.8 ГГц (A, B, E, F, R, L, X) і набір 1.2 ГГц, колір за КСХ.
 - **Калібрування порту 1** (OPEN, SHORT, LOAD) з підказками. Для кожного діапазону своє калібрування: «Усі частоти», 50-1000 МГц, 1-2 ГГц, 2-4 ГГц, 4.90-6.30 ГГц і два власні. Кожен діапазон має свій слот приладу: це номер перед ним у списку «Діапазони» (0-6). Це ті самі слоти, що SAVE/RECALL на екрані VNA, тож калібрування діапазону можна викликати і там. Калібрування підтягується саме, коли обираєш діапазон. Повторне калібрування діапазону замінює його слот.
 - Звичайний екран VNA залишається.
 
-**Без жодних гарантій, прошиваєш на свій ризик.** Тільки LiteVNA 64 (Zeenko). Збереження пише у флеш і може стерти калібрування штатної прошивки; перед поверненням на неї виконай `config erase`. Збірка: `make -C fw`. Прошивка: режим оновлення (вимкни, затисни джойстик, увімкни, відпусти) і `bootload_firmware.py`, як вище.
+**Без жодних гарантій, прошиваєш на свій ризик.** Тільки LiteVNA 64 (Zeenko ZN-406). Перевірено на одному приладі: HW version 64-0.3.2; інші прилади та версії не перевірені. Збереження пише у флеш і може стерти калібрування штатної прошивки; перед поверненням на неї виконай `config erase`. Збірка: `make -C fw`. Прошивка: режим оновлення (вимкни, затисни джойстик, увімкни, відпусти) і `bootload_firmware.py`, як вище.
 
 ## Credits
 
