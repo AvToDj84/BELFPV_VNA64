@@ -1,0 +1,72 @@
+/* MafiaVNA64 web pages: the styles both of them use. SPDX-License-Identifier: GPL-3.0-or-later */
+:root { color-scheme: dark; --bg:#0d0d0d; --card:#161616; --line:#2a2a2a; --text:#eee; --muted:#9a9a9a; --accent:#ffd000; --good:#3ddc84; --bad:#ff6b5e; --r:12px; }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--text); font:16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { max-width: 760px; margin: 0 auto; padding: 28px 16px 48px; }
+header { display:flex; align-items:center; gap:12px; }
+header img { width:36px; height:36px; border-radius:8px; flex:none; }
+h1 { font-size:1.35rem; line-height:1.2; margin:0; flex:1; }
+h2 { font-size:.8rem; font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); margin:0 0 12px; }
+.lead { color:var(--muted); margin:8px 0 20px; }
+.card { background:var(--card); border:1px solid var(--line); border-radius:var(--r); padding:18px; margin:0 0 14px; }
+.lang { display:flex; border:1px solid var(--line); border-radius:8px; overflow:hidden; }
+.lang button { border:0; border-radius:0; background:transparent; color:var(--muted); padding:6px 12px; min-height:0; font-size:.85rem; font-weight:600; }
+.lang button[aria-pressed="true"] { background:var(--accent); color:#111; }
+ol.steps { list-style:none; margin:0; padding:0; counter-reset:s; }
+ol.steps li { counter-increment:s; display:flex; gap:12px; align-items:flex-start; padding:6px 0; }
+ol.steps li::before { content:counter(s); flex:none; width:24px; height:24px; border-radius:50%; background:#262626; color:var(--accent); font-size:.8rem; font-weight:700; display:grid; place-items:center; margin-top:1px; }
+button, .file { font:inherit; font-weight:600; border-radius:8px; border:1px solid var(--line); background:#222; color:var(--text); padding:0 18px; min-height:44px; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; }
+button.primary { background:var(--accent); color:#111; border-color:var(--accent); }
+button:disabled { opacity:.35; cursor:not-allowed; }
+button:hover:not(:disabled):not(.primary), .file:hover { border-color:var(--accent); }
+button.primary:hover:not(:disabled) { filter:brightness(1.08); }
+button:focus-visible, .file:focus-within, input:focus-visible, a:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+.file { min-height:36px; font-weight:500; font-size:.9rem; padding:0 12px; }
+.row { display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
+.actions button { flex:1 1 140px; }
+.fw .name { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 10px; }
+.fw .name b { font-size:1.05rem; }
+.fw .name span { color:var(--muted); font-size:.9rem; }
+.sha { margin:6px 0 14px; font:12px/1.4 ui-monospace, Menlo, Consolas, monospace; color:var(--muted); word-break:break-all; }
+#state { margin:16px 0 0; display:flex; gap:10px; align-items:flex-start; color:var(--muted); }
+#state::before { content:""; flex:none; width:10px; height:10px; border-radius:50%; background:currentColor; margin-top:7px; }
+#state.ok { color:var(--good); } #state.err { color:var(--bad); } #state.warn { color:var(--accent); }
+progress { display:block; width:100%; height:6px; margin-top:12px; appearance:none; border:0; border-radius:3px; background:#2a2a2a; overflow:hidden; }
+progress::-webkit-progress-bar { background:#2a2a2a; } progress::-webkit-progress-value { background:var(--accent); }
+progress::-moz-progress-bar { background:var(--accent); }
+#log { font:12px/1.5 ui-monospace, Menlo, Consolas, monospace; color:var(--muted); white-space:pre-wrap; margin:12px 0 0; max-height:12em; overflow:auto; }
+#log:empty { display:none; }
+.ok { color:var(--good); } .err { color:var(--bad); } .warn { color:var(--accent); }
+.hide { display:none !important; }
+.sr { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
+label.chk { display:flex; gap:10px; align-items:flex-start; margin-top:14px; padding:12px; border:1px solid var(--line); border-radius:8px; font-size:.9rem; }
+label.chk input { margin-top:4px; accent-color:var(--accent); }
+.hero { margin: 8px 0 22px; }
+.hero .lead { font-size:1.05rem; color:var(--text); margin:14px 0 10px; }
+.tested { margin:0 0 16px; padding:10px 14px; border:1px solid var(--line); border-radius:8px; background:var(--card); color:var(--muted); font-size:.9rem; }
+/* the four buttons at the top share the width evenly; a phone gets two rows of two */
+.links { display:grid; grid-template-columns:repeat(4, 1fr); gap:10px; }
+.links .btn { text-align:center; padding:0 8px; }
+@media (max-width:560px) { .links { grid-template-columns:repeat(2, 1fr); } }
+.btn { font-weight:600; border-radius:8px; border:1px solid var(--line); background:#222; color:var(--text); padding:0 18px; min-height:44px; display:inline-flex; align-items:center; justify-content:center; text-decoration:none; }
+.btn.primary { background:var(--accent); color:#111; border-color:var(--accent); }
+.btn:hover:not(.primary) { border-color:var(--accent); }
+.btn.primary:hover { filter:brightness(1.08); }
+.shots { display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:12px; margin:18px 0 0; padding:0; list-style:none; }
+.shots figure { margin:0; }
+.shots img { display:block; width:100%; height:auto; border:1px solid var(--line); background:#000; }
+.shots figcaption { margin-top:6px; font-size:.8rem; color:var(--muted); text-align:center; }
+section.block { margin:28px 0 0; }
+section.block > h2 { margin-bottom:14px; }
+.features { display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:12px; margin:0; padding:0; list-style:none; }
+.features li { background:var(--card); border:1px solid var(--line); border-radius:var(--r); padding:14px 16px; }
+.features b { display:block; margin-bottom:4px; color:var(--accent); }
+.features span { color:var(--muted); font-size:.92rem; }
+.why { margin:10px 0 0; color:var(--accent); font-size:.92rem; }
+.note { margin:0 0 14px; color:var(--muted); font-size:.9rem; }
+.warnlist { margin:0; padding-left:1.1rem; color:var(--muted); font-size:.92rem; }
+.warnlist li { margin:4px 0; }
+.warnlist li:first-child { color:var(--text); }
+footer { color:var(--muted); font-size:.85rem; }
+footer p { margin:0 0 10px; }
+a { color:var(--accent); }

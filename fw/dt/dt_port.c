@@ -661,6 +661,8 @@ static void render(void)
     dt_gfx_render(0, DT_H, strip, DT_W * rows, flush);
 }
 
+void dt_redraw(void) { dirty = 0; render(); }
+
 void dt_poll(void)
 {
     if (!active) return;

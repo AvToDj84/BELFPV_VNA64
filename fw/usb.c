@@ -133,12 +133,13 @@ static uint8_t sof_seen;
 /* Kept across a chip reset (.noinit), to see afterwards what the watchdog did. */
 static struct { uint32_t magic, sysresets, restarts_before; } usb_keep __attribute__((section(".noinit")));
 static uint8_t tx_ring[1024];   /* 4 KB before stage 17; output just waits on the host a little more */ static uint16_t tx_head, tx_tail; static uint8_t tx_busy, tx_last_full;
+static uint8_t tx_stalled;   /* nobody reads (the port was closed): drop output instead of waiting per byte */
 
 static void configure_data_eps(void)
 {
     enum_wd = 0; restart_run = 0;
     ep_init(1, 0x0001, BUF_EP1_TX, 0, 0);              /* bulk IN */
-    ep_set_tx(1, TX_NAK); tx_busy = 0; tx_last_full = 0;
+    ep_set_tx(1, TX_NAK); tx_busy = 0; tx_last_full = 0; tx_stalled = 0;
     ep_init(2, 0x0002, 0, BUF_EP2_RX, 0x8400);         /* bulk OUT, 64 bytes */
     ep_set_rx(2, RX_VALID);
     ep_init(3, 0x0603, BUF_EP3_TX, 0, 0);              /* interrupt IN */
@@ -220,8 +221,8 @@ static void tx_kick(void);
 void con_putc(char c)
 {
     uint16_t n = (tx_head + 1) % sizeof tx_ring;
-    for (uint32_t spin = 0; n == tx_tail && configured && spin < 4000000; spin++) { wdt_feed(); usb_poll(); }
-    if (n == tx_tail) return;
+    for (uint32_t spin = 0; n == tx_tail && configured && !tx_stalled && spin < 4000000; spin++) { wdt_feed(); usb_poll(); }
+    if (n == tx_tail) { tx_stalled = 1; return; }
     tx_ring[tx_head] = c; tx_head = n;
 }
 void con_write(const char *s, int n) { while (n--) con_putc(*s++); }
@@ -330,7 +331,7 @@ void usb_poll(void)
             } else ep_set_rx(0, RX_VALID);             /* status OUT of an IN transfer */
         }
     } else if (ep == 1 && (r & EP_CTR_TX)) {
-        ep_clear(1, EP_CTR_TX); tx_busy = 0;
+        ep_clear(1, EP_CTR_TX); tx_busy = 0; tx_stalled = 0;
     } else if (ep == 2 && (r & EP_CTR_RX)) {
         ep_clear(2, EP_CTR_RX);
         uint16_t n = BT(2, 3) & 0x3FF; uint8_t buf[DATA_SIZE];

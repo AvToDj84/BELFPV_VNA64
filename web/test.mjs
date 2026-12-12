@@ -1,9 +1,10 @@
 // Tests of flasher.js against a mock of the V2 bootloader (no device needed): node web/test.mjs [image.bin]
 // The mock parses the command stream the way the open V2 bootloader does and keeps the "flash" it is given.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { Link, probe, serialNumber, flash, checkImage, encodeChunk, APP_ADDR, APP_END } from './flasher.js';
+import { command, hello, decodeCapture, toImage, tapPoint } from './remote.js';
 
 class MockBootloader {
   constructor({ major = 0xff, silentAfter = Infinity } = {}) {
@@ -93,13 +94,64 @@ const bytes = new Uint8Array(image.buffer, image.byteOffset, image.byteLength);
   assert.equal(odd.length % 4, 0); assert.equal(odd.at(-1), 0xff);
   assert.equal(encodeChunk(new Uint8Array(300)).length, 3 + 255 + 3 + 45 + 1);
 }
-// 6. the page: every id is unique (a repeated id once made the Flash handler fire from the wrong element)
-{
-  const html = readFileSync(new URL('./index.html', import.meta.url), 'utf8');
+// 6. the pages: every id is unique (a repeated id once made the Flash handler fire from the wrong element),
+//    what a page refers to exists, and every text key is there in both languages
+for (const page of ['index.html', 'remote.html']) {
+  const html = readFileSync(new URL('./' + page, import.meta.url), 'utf8');
   const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]);
   const dup = [...new Set(ids.filter((i, n) => ids.indexOf(i) !== n))];
-  assert.deepEqual(dup, [], 'duplicate id: ' + dup);
-  for (const m of html.matchAll(/\$\('([\w-]+)'\)/g)) assert.ok(ids.includes(m[1]), 'script uses a missing id: ' + m[1]);
-  for (const m of html.matchAll(/href="#([\w-]+)"/g)) assert.ok(ids.includes(m[1]), 'anchor without a target: ' + m[1]);
+  assert.deepEqual(dup, [], page + ': duplicate id: ' + dup);
+  for (const m of html.matchAll(/\$\('([\w-]+)'\)/g)) assert.ok(ids.includes(m[1]), page + ': script uses a missing id: ' + m[1]);
+  for (const m of html.matchAll(/href="#([\w-]+)"/g)) assert.ok(ids.includes(m[1]), page + ': anchor without a target: ' + m[1]);
+  for (const m of html.matchAll(/(?:href="|src="|from ')(?:\.\/)?([\w-]+\.(?:html|css|js|svg|png))[#"']/g)) {
+    assert.ok(existsSync(new URL('./' + m[1], import.meta.url)), page + ': missing file: ' + m[1]);
+  }
+  for (const m of html.matchAll(/data-(?:t|alt|label|title)="(\w+)"/g)) {
+    const n = [...html.matchAll(new RegExp('\\b' + m[1] + ': [\'"]', 'g'))].length;
+    assert.equal(n, 2, page + ': text key in ' + n + ' languages: ' + m[1]);
+  }
+}
+// 7. screen and control: the console of a running device
+class MockConsole {
+  constructor(replies) {
+    this.sent = []; let line = '', ctrl;
+    this.readable = new ReadableStream({ start: (c) => { ctrl = c; } });
+    this.writable = new WritableStream({ write: (chunk) => {
+      for (const b of chunk) {
+        if (b !== 13) { line += String.fromCharCode(b); continue; }
+        if (!line) continue;
+        this.sent.push(line);
+        const r = replies(line); line = '';
+        if (r !== null) for (let i = 0; i < r.length + 4; i += 7) ctrl.enqueue(new TextEncoder().encode((r + 'ch> ').slice(i, i + 7)));   /* split as USB does */
+      }
+    } });
+  }
+  async open() {} async close() {}
+}
+{
+  const tail = '0000*1280 \r\nE\r\nend\r\nch> ';   /* the rest of a picture whose port was closed */
+  const answers = [['remote 1\r\n', 'ok'], ['remote?\r\n', 'old'], [null, 'silent'], [tail + 'remote 1\r\n', 'ok']];
+  for (const [reply, want] of answers) {
+    const link = new Link(new MockConsole(() => reply)); await link.open();
+    assert.equal(await hello(link, 300), want);
+    await link.close();
+  }
+  // a capture: a red window of 2x2 at (1, 0), one green pixel at the panel's last corner
+  const text = 'capture 480 320 rot\r\nW 1 0 2 1\r\nf800*3 f800*1 \r\nE\r\nW 479 319 479 319\r\n07e0*1 \r\nE\r\nend\r\n';
+  const link = new Link(new MockConsole((l) => (l === 'lcd capture' ? text : ''))); await link.open();
+  const frame = decodeCapture(await command(link, 'lcd capture'));
+  await link.close();
+  const img = toImage(frame);
+  assert.deepEqual([img.width, img.height, frame.rotated], [320, 480, true]);
+  const at = (x, y) => [...img.data.slice((y * 320 + x) * 4, (y * 320 + x) * 4 + 3)];
+  assert.deepEqual(at(319, 1), [255, 0, 0]);       // panel (1, 0): top right of the portrait screen
+  assert.deepEqual(at(318, 2), [255, 0, 0]);       // panel (2, 1)
+  assert.deepEqual(at(0, 479), [0, 255, 0]);       // panel (479, 319): bottom left
+  assert.deepEqual(at(0, 0), [0, 0, 0]);
+  assert.deepEqual(tapPoint(frame, 319, 1), [1, 0]);
+  assert.deepEqual(tapPoint({ rotated: false }, 5, 6), [5, 6]);
+  assert.throws(() => decodeCapture('capture 480 320\r\nW 0 0 0 0\r\n0000*2 \r\nE\r\nend\r\n'), /damaged/);
+  assert.throws(() => decodeCapture('capture 480 320\r\nW 0 0 0 0\r\n0000*1 \r\n'), /whole/);
+  assert.throws(() => decodeCapture('error: the screen is off\r\n'), /no picture/);
 }
 console.log('ALL PASSED');

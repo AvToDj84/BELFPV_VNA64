@@ -1924,6 +1924,7 @@ void ui_redraw_full(void) { dirty |= D_FULL; td_gen++; }
 void ui_render_screen(void)                          /* the whole screen as it stands, for a capture */
 {
     if (!ui_on) lcd_test_card();
+    else if (dt_active()) dt_redraw();
     else if (mode == MODE_TCAL) draw_cross(tcal_pt[tcal_step][0], tcal_pt[tcal_step][1]);
     else if (mode == MODE_INFO) info_show();
     else if (mode == MODE_TTEST) ttest_show();
@@ -1935,6 +1936,7 @@ void ui_render_screen(void)                          /* the whole screen as it s
 static void render(void)
 {
     uint16_t d = dirty; dirty = 0;
+    if (dt_active()) return;                         /* the DipStick screens own the panel */
     td_prepare();                                    /* before any drawing: it uses the drawing's half of adc_buf as scratch */
     if (mode == MODE_TCAL || mode == MODE_INFO || mode == MODE_TTEST || mode == MODE_SAMPLES) return;
     if (mode == MODE_GRID) { if (d & (D_FULL | D_MENU)) draw_grid(); return; }
@@ -2159,7 +2161,10 @@ static void cmd_ui(int argc, char **argv)
     if (!*a || streq(a, "state")) { print_ui(); return; }
     if (!ui_on || !lcd_ready) { con_puts("error: the screen is off (lcd ui)\r\n"); return; }
     int x, y;
-    if (streq(a, "tap") && argc == 4 && decval(argv[2], &x) && decval(argv[3], &y) && x >= 0 && x < W && y >= 0 && y < H) tap(x, y);
+    if (streq(a, "tap") && argc == 4 && decval(argv[2], &x) && decval(argv[3], &y) && x >= 0 && x < W && y >= 0 && y < H) {
+        if (dt_active()) { dt_tap(x, y); if (!dt_active()) dt_closed(); }
+        else tap(x, y);
+    }
     else if (streq(a, "jog") && argc == 3) {
         const char *j = argv[2];
         int d = j[0] == 'r' || j[0] == 'R' ? 1 : j[0] == 'l' || j[0] == 'L' ? -1 : 0;
@@ -2306,7 +2311,7 @@ void ui_command(int argc, char **argv)
     }
     /* lcd ... */
     const char *a = argc > 1 ? argv[1] : "";
-    boot_done = 1;                                   /* the host has taken over the display */
+    if (!streq(a, "capture")) boot_done = 1;         /* the host has taken over the display */
     if (streq(a, "init") || streq(a, "test")) {
         if (streq(a, "init") || !lcd_ready) lcd_init();
         pin_set(P_BACKLIGHT, 1);
@@ -2319,7 +2324,7 @@ void ui_command(int argc, char **argv)
         con_puts("ok\r\n");
     } else if (streq(a, "capture")) {
         if (!lcd_ready) { con_puts("error: the screen is off\r\n"); return; }
-        con_puts("capture 480 320\r\n");
+        con_puts("capture 480 320"); con_puts(dt_active() ? " rot\r\n" : "\r\n");   /* rot: a portrait screen */
         lcd_capture(1);
         ui_render_screen();
         lcd_capture(0);

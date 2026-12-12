@@ -46,7 +46,7 @@ jobs:
         run: |
           tag=$(gh release view --json tagName --jq .tagName)
           mkdir -p _site
-          cp web/index.html web/flasher.js web/favicon.svg _site/
+          cp web/*.html web/*.css web/*.js web/favicon.svg _site/
           cp -r web/screens _site/screens
           cp fw/mafiavna64.bin _site/mafiavna64.bin
           echo "$tag" > _site/version.txt
