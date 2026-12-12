@@ -39,6 +39,27 @@
   .off p { margin:0; max-width:30ch; color:var(--muted); font-size:.9rem; }
   .off #r-msg.warn { color:var(--accent); } .off #r-msg.err { color:var(--bad); }
   .screen:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  /* where the click went, until the device's picture answers */
+  .tap { position:absolute; width:28px; height:28px; margin:-14px 0 0 -14px; border:2px solid var(--accent); border-radius:50%; opacity:0; pointer-events:none; }
+  .tap.on { animation:tap .45s ease-out; }
+  @keyframes tap { from { opacity:.95; } to { opacity:0; } }
+  /* the report: a window over the page; the whole screen on a phone */
+  #r-report { --mid:var(--accent); --trace:var(--accent); width:min(760px, calc(100vw - 32px)); max-height:calc(100svh - 32px); padding:0; border:1px solid var(--line); border-radius:var(--r); background:var(--card); color:var(--text); }
+  #r-report[open] { display:flex; flex-direction:column; }
+  #r-report::backdrop { background:rgba(0,0,0,.75); }
+  html:has(#r-report[open]) { overflow:hidden; }
+  @media (max-width:560px) { #r-report { width:100vw; max-width:none; height:100svh; max-height:none; margin:0; border:0; border-radius:0; } }
+  .rscroll { overflow:auto; overscroll-behavior:contain; padding:14px 18px 18px; }
+  .rhead { display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:12px 18px; border-bottom:1px solid var(--line); }
+  .rhead h2 { flex:1; margin:0; }
+  .rhead button { min-height:36px; padding:0 12px; font-size:.9rem; }
+  .rhead .tool { padding:0; }
+  .rname { display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:12px 18px; border-bottom:1px solid var(--line); }
+  .rname label { flex-basis:100%; color:var(--muted); font-size:.85rem; }
+  .rname input { flex:1; min-width:180px; min-height:36px; padding:0 10px; font:inherit; color:var(--text); background:var(--bg); border:1px solid var(--line); border-radius:8px; }
+  .rname button { min-height:36px; padding:0 12px; font-size:.9rem; }
+  @media (max-width:560px) { .rhead h2 { flex-basis:calc(100% - 48px); } .rhead #r-close { order:-1; margin-left:auto; } .rhead h2 { order:-2; } #r-update, #r-export { flex:1; } }
+  .hint { margin:14px 0 0; font-size:.8rem; color:var(--muted); }
 </style>
 </head>
 <body>
@@ -53,6 +74,9 @@
       <p id="r-state" role="status"></p>
     </div>
     <!-- only while a device is connected -->
+    <button type="button" id="r-open" class="tool hide" data-title="report" aria-haspopup="dialog" disabled>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l5 5v12a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Zm8 0v5h5M8 17l2.5-4 2.5 2.5L16 12"/></svg>
+    </button>
     <button type="button" id="r-save" class="tool hide" data-title="save" disabled>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l1.5-2.5h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="3.2"/></svg>
     </button>
@@ -80,6 +104,7 @@
         </g>
       </svg>
       <canvas id="r-screen" class="screen" width="320" height="480" tabindex="0" role="application" data-label="screen"></canvas>
+      <span id="r-tap" class="tap" aria-hidden="true"></span>
     <div id="r-off" class="off">
       <button type="button" id="r-connect" class="primary" data-t="connect"></button>
       <p id="r-intro" data-t="intro"></p>
@@ -88,11 +113,33 @@
     </div>
   </div>
 
+  <dialog id="r-report" aria-labelledby="r-rtitle">
+    <div class="rhead">
+      <h2 id="r-rtitle" data-t="report"></h2>
+      <button type="button" id="r-update" data-t="update"></button>
+      <button type="button" id="r-export" class="primary" data-t="export" disabled></button>
+      <button type="button" id="r-close" class="tool" data-title="close">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+    </div>
+    <form id="r-name" class="rname hide">
+      <label for="r-name-in" data-t="antenna"></label>
+      <input type="text" id="r-name-in" maxlength="60" autocomplete="off">
+      <button type="submit" class="primary" data-t="saveFile"></button>
+    </form>
+    <div class="rscroll">
+      <p id="r-rmsg" role="status"></p>
+      <div id="r-body-report" class="rep"></div>
+      <p id="r-hint" class="hint"></p>
+    </div>
+  </dialog>
+
 </main>
 
 <script type="module">
 import { Link } from './flasher.js';
-import { command, hello, decodeCapture, toImage, tapPoint } from './remote.js';
+import { command, hello, screen, shot, decodeCapture, toImage, tapPoint } from './remote.js';
+import { readData, analyze, reportBody, reportDocument, fileBase, hover, REPORT_CSS } from './report.js';
 import { startLang } from './i18n.js';
 
 const TXT = {
@@ -104,6 +151,11 @@ const TXT = {
     silent: 'The device does not answer. Switch it on the usual way (not update mode) with MafiaVNA64 on it.',
     failed: 'Connection lost: ',
     unsupported: 'This browser has no Web Serial. Use Chrome, Edge or Opera on a computer.',
+    report: 'Antenna report', update: 'Measure again', export: 'Export', close: 'Close',
+    antenna: 'Antenna name', antennaExample: 'e.g. Lollipop #2 (may stay empty)', saveFile: 'Save the file',
+    reading_data: 'Reading the measurement…', nodata: 'No measurement yet: the first sweep is running, or the calibration wizard is open. Try again in a few seconds.',
+    hint: 'The exported file holds the report, all points and a screenshot of the measurement.',
+    hintOld: 'The exported file holds the report, all points and the device screen as it was. With this firmware, open Antenna Check on the device first to have the measurement on that screenshot.',
   },
   uk: {
     intro: 'Увімкни прилад у звичайному режимі (не в режимі оновлення) і під’єднай його до комп’ютера кабелем для передавання даних.',
@@ -113,14 +165,23 @@ const TXT = {
     silent: 'Прилад не відповідає. Увімкни його у звичайному режимі (не в режимі оновлення). На ньому має бути MafiaVNA64.',
     failed: 'Зв’язок втрачено: ',
     unsupported: 'Цей браузер не підтримує Web Serial. Відкрий сторінку в Chrome, Edge або Opera на комп’ютері.',
+    report: 'Звіт по антені', update: 'Виміряти ще раз', export: 'Експортувати', close: 'Закрити',
+    antenna: 'Назва антени', antennaExample: 'напр. Lollipop №2 (можна не писати)', saveFile: 'Зберегти файл',
+    reading_data: 'Читаю вимірювання…', nodata: 'Ще немає вимірювання: триває перший прохід або відкритий майстер калібрування. Спробуй за кілька секунд.',
+    hint: 'Експортований файл містить звіт, усі точки та скріншот вимірювання.',
+    hintOld: 'Експортований файл містить звіт, усі точки та екран приладу на той момент. З цією прошивкою спершу відкрий на приладі перевірку антени, щоб на скріншоті було вимірювання.',
   },
 };
 const $ = (id) => document.getElementById(id);
-const REFRESH_MS = 3000;                 // from one picture to the next request, when nothing is pressed
+// From one request to the next when nothing is pressed. `remote screen` answers "same" at almost no cost;
+// an older firmware sends the whole screen every time and stops measuring meanwhile.
+const POLL_MS = 100, OLD_MS = 1200;
 
-let link = null, frame = null, pumping = false, timer = 0, state = ['idle', '', ''];
+let link = null, frame = null, fast = true, pumping = false, timer = 0, state = ['idle', '', ''];
 const queue = [];                        // console lines that wait for their turn
-const { t, apply } = startLang(TXT, () => { setState(...state); });
+let report = null, wanted = false, note = '';
+const { lang, t, apply } = startLang(TXT, () => { setState(...state); showReport(); });
+document.head.append(Object.assign(document.createElement('style'), { textContent: REPORT_CSS }));
 
 // the header holds a short status; what needs a sentence goes into a line of its own
 const LONG = ['old', 'silent', 'failed', 'unsupported'];
@@ -137,6 +198,34 @@ function show() {
   $('r-off').classList.toggle('hide', !!link);
   $('r-disconnect').classList.toggle('hide', !link);
   $('r-save').classList.toggle('hide', !link);
+  $('r-open').classList.toggle('hide', !link);
+}
+// ---- the report: a snapshot of the measurement and of the screen it was taken from ----
+function showReport() {
+  $('r-rmsg').textContent = note ? t(note) : ''; $('r-rmsg').classList.toggle('hide', !note);
+  $('r-export').disabled = !report;
+  $('r-hint').textContent = t(report?.old ? 'hintOld' : 'hint');
+  const box = $('r-body-report');
+  box.innerHTML = report && $('r-report').open ? reportBody(report.data, lang(), Math.max(280, box.clientWidth)) : '';
+  hover(box);
+}
+function openReport() { $('r-report').showModal(); measure(); }
+function measure() { if (!link) return; wanted = true; note = 'reading_data'; showReport(); pump(); }
+async function takeReport(l) {
+  wanted = false;
+  const data = await readData(l);
+  // the screenshot is of the measurement, also when the device shows a menu
+  const picture = data && fast ? await shot(l) : 'old';
+  if (link !== l || !$('r-report').open) return;
+  note = data ? '' : 'nodata';
+  let url = $('r-screen').toDataURL('image/png');
+  if (picture !== 'old') { const c = document.createElement('canvas'); paint(c, toImage(picture)); url = c.toDataURL('image/png'); }
+  report = data ? { data: analyze(data), shot: url, old: picture === 'old', when: new Date() } : null;
+  showReport();
+}
+function download(blob, name) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 // the DipStick screens are portrait, the AetherVNA interface is not
 function turn(portrait) {
@@ -147,16 +236,21 @@ function turn(portrait) {
 }
 async function close() {
   const l = link; link = null; frame = null; queue.length = 0; clearTimeout(timer);
-  $('r-save').disabled = true; turn(true); show();
+  $('r-save').disabled = true; $('r-open').disabled = true; $('r-report').close(); turn(true); show();
   if (l) await l.close();
+}
+function paint(canvas, img) {
+  if (canvas.width !== img.width) canvas.width = img.width;
+  if (canvas.height !== img.height) canvas.height = img.height;
+  canvas.getContext('2d').putImageData(new ImageData(img.data, img.width, img.height), 0, 0);
 }
 function draw() {
   const img = toImage(frame), c = $('r-screen');
   if (c.width !== img.width) turn(frame.rotated);
-  c.getContext('2d').putImageData(new ImageData(img.data, img.width, img.height), 0, 0);
-  $('r-save').disabled = false;
+  paint(c, img);
+  $('r-save').disabled = false; $('r-open').disabled = false;
 }
-// one command at a time: the waiting lines, then a fresh picture
+// one command at a time: the waiting lines, the picture if it changed, then a report if one is asked for
 async function pump() {
   if (pumping || !link) return;
   pumping = true; clearTimeout(timer);
@@ -164,19 +258,21 @@ async function pump() {
   try {
     do {
       while (queue.length) await command(l, queue.shift(), 60000);   /* a calibration step takes long */
-      const next = decodeCapture(await command(l, 'lcd capture'));
+      let next = fast ? await screen(l, frame?.gen) : 'old';
+      if (next === 'old') { fast = false; next = decodeCapture(await command(l, 'lcd capture')); }
       if (link !== l) break;
-      frame = next; draw(); setState('live', 'ok');
-    } while (queue.length);
+      if (next) { frame = next; draw(); if (state[0] !== 'live') setState('live', 'ok'); }
+      if (wanted && !queue.length) await takeReport(l);
+    } while (queue.length || wanted);
   } catch (e) {
     if (link === l) { await close(); setState('failed', 'err', e.message); }
   }
   pumping = false;
-  if (link) { if (link !== l || queue.length) pump(); else schedule(); }
+  if (link) { if (link !== l || queue.length || wanted) pump(); else schedule(); }
 }
 function schedule() {
   clearTimeout(timer);
-  if (link) timer = setTimeout(() => { if (document.hidden) schedule(); else pump(); }, REFRESH_MS);
+  if (link) timer = setTimeout(() => { if (document.hidden) schedule(); else pump(); }, fast ? POLL_MS : OLD_MS);
 }
 function send(line) { if (link && queue.length < 4) { queue.push(line); pump(); } }
 
@@ -188,7 +284,7 @@ $('r-connect').addEventListener('click', async () => {
   try {
     await l.open();
     const answer = await hello(l);
-    if (answer === 'ok') { link = l; show(); setState('reading'); $('r-connect').blur(); pump(); }
+    if (answer === 'ok') { link = l; fast = true; show(); setState('reading'); $('r-connect').blur(); pump(); }
     else { await l.close(); setState(answer, 'warn'); }
   } catch (e) { await l.close(); setState('failed', 'err', e.message); }
   $('r-connect').disabled = false;
@@ -200,18 +296,39 @@ $('r-screen').addEventListener('click', (e) => {
   const at = (v, size, full) => Math.min(full - 1, Math.max(0, Math.floor(v * full / size)));
   const [x, y] = tapPoint(frame, at(e.clientX - box.left - c.clientLeft, c.clientWidth, c.width), at(e.clientY - box.top - c.clientTop, c.clientHeight, c.height));
   send('ui tap ' + x + ' ' + y);
+  const dot = $('r-tap'), dev = $('r-device').getBoundingClientRect();
+  dot.style.left = (e.clientX - dev.left) + 'px'; dot.style.top = (e.clientY - dev.top) + 'px';
+  dot.classList.remove('on'); void dot.offsetWidth; dot.classList.add('on');
 });
 // the keyboard stands in for the jog: turn, hold right (Enter), hold left (Esc)
 document.addEventListener('keydown', (e) => {
   const jog = { ArrowLeft: 'l', ArrowRight: 'r', Enter: 'R', Escape: 'L', Backspace: 'L' }[e.key];
-  if (!jog || !link || e.metaKey || e.ctrlKey || e.altKey) return;          /* browser shortcuts stay */
+  if (!jog || !link || $('r-report').open || e.metaKey || e.ctrlKey || e.altKey) return;          /* browser shortcuts stay */
   if (e.key === 'Enter' && e.target.closest('button, a')) return;           /* Enter presses a focused control */
   e.preventDefault(); send('ui jog ' + jog);
 });
-$('r-save').addEventListener('click', () => $('r-screen').toBlob((blob) => {
-  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'mafiavna64-screen.png'; a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-}));
+$('r-save').addEventListener('click', () => $('r-screen').toBlob((blob) => download(blob, 'mafiavna64-screen.png')));
+$('r-open').addEventListener('click', openReport);
+$('r-close').addEventListener('click', () => $('r-report').close());
+$('r-report').addEventListener('click', (e) => { if (e.target === $('r-report')) $('r-report').close(); });    /* beside the window */
+$('r-report').addEventListener('close', () => { wanted = false; report = null; note = ''; askName(false); showReport(); });
+$('r-update').addEventListener('click', measure);
+/* Export asks what the antenna is, in the window itself; the name goes into the file and its name. */
+function askName(open) {
+  $('r-name').classList.toggle('hide', !open);
+  if (open) { $('r-name-in').placeholder = t('antennaExample'); $('r-name-in').focus(); $('r-name-in').select(); }
+}
+$('r-export').addEventListener('click', () => askName($('r-name').classList.contains('hide')));
+$('r-name-in').addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') { e.preventDefault(); askName(false); $('r-export').focus(); }    /* the report stays open */
+});
+$('r-name').addEventListener('submit', (e) => {
+  e.preventDefault();
+  if (!report) return;
+  const { data, shot, when } = report, name = $('r-name-in').value.trim();
+  download(new Blob([reportDocument(data, lang(), shot, when, name)], { type: 'text/html' }), `${fileBase(name, when)}.html`);
+  askName(false); $('r-export').focus();
+});
 
 apply();
 if (navigator.serial) {

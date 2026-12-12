@@ -15,6 +15,14 @@ void service(void){}
 float c_abs(cpx a){return sqrtf(c_abs2(a));}
 #include "cal.inc"
 static uint16_t fb[320][480];
+/* the console, for `remote data` */
+static char out[20000]; static int nout;
+void con_putc(char c){ if(nout<(int)sizeof out-1) out[nout++]=c, out[nout]=0; }
+void con_puts(const char*s){ while(*s) con_putc(*s++); }
+void con_udec(uint32_t v){ char b[12]; sprintf(b,"%u",v); con_puts(b); }
+void con_float(float v,int d){ char b[32]; sprintf(b,"%.*f",d,v); con_puts(b); }
+static const char*data(void){ nout=0; out[0]=0; dt_data(); return out; }
+static int lines(const char*s){ int n=0; while(*s) n+=*s++=='\n'; return n; }
 void vna_restart(void){}
 uint8_t vna_fast;
 /* the part on PORT 1, seen through an imperfect bridge */
@@ -49,6 +57,7 @@ int main(void){
   dt_start(); dt_poll();
   mm(0); sweep(); jog(1,1); wizard();      /* all frequencies */
   shot("done.ppm"); assert(sweep_cfg.points==401);
+  assert(!strcmp(data(),"no data\r\n"));                           /* the sweep holds calibration parts */
   menu(1); shot("ask.ppm"); assert(saved==0);
   menu(0); assert(saved==0);                                      /* No */
   menu(1); menu(1); assert(saved==1); shot("saved.ppm");
@@ -88,6 +97,9 @@ int main(void){
     assert(nslots() == base + 3 && slotok(4) && !cal_range(&cs, &ce, &cn) && cs == 4900000000ull && ce == 6300000000ull && cn == 201);
     menu(0); sweep(); assert(sweep_cfg.start == 4950000000ull && cal_on); check_swr();
     jog(-1,1); mm(1); tap_p(160,22+4*38+19); sweep(); usb=0; dt_poll(); shot("check.ppm");   /* 4.90-6.30 GHz, its calibration brought back */
+    assert(!strncmp(data(),"data 4900000000 6300000000 201 1\r\n",34) && lines(out)==203);
+    { static uint16_t was[320][480]; memcpy(was,fb,sizeof fb); jog(-1,1); shot("menu_now.ppm"); dt_mirror(1);   /* from the menu */
+      assert(!memcmp(was,fb,sizeof fb)); }                          /* draws the antenna check as it was */
     cal_reset(); assert(cal_range(&cs, &ce, &cn));                   /* as after power-on: nothing of it in memory ... */
     dt_start(); assert(!cal_range(&cs, &ce, &cn) && cs == 4900000000ull && cal_on);   /* ... the menu brings the range's calibration back */
   }

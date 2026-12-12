@@ -138,7 +138,7 @@ static void go(int v)
         want(v, &lo, &hi, &n); set_sweep(lo, hi, n);
         ensure_cal(lo, hi, n, range_target(v));        /* the saved calibration of the range, so the status bar is right from the start */
     }
-    if (v == V_CHECK || v == V_CHAN) { have = 0; seen = sweep_count; vna_restart(); }   /* never show an old sweep */
+    if (v == V_CHECK || v == V_CHAN || !sweep_running) { have = 0; seen = sweep_count; vna_restart(); }   /* never show an old sweep, or one of a calibration part */
     sweep_running = 1;
 }
 
@@ -662,6 +662,34 @@ static void render(void)
 }
 
 void dt_redraw(void) { dirty = 0; render(); }
+void dt_mirror(int measurement)
+{
+    uint8_t v = view;
+    if (measurement && v != V_CHECK && v != V_CHAN) view = V_CHECK;    /* drawn for the console only: the panel stays */
+    render();
+    view = v;
+}
+
+/* `remote data`: every point of the sweep behind the screen, corrected as the screens correct it.
+ * "data <start Hz> <stop Hz> <points> <calibrated 0|1>", the reflection "re im" per point, "end".
+ * "no data": no whole sweep yet, or the calibration wizard holds the sweep. */
+void dt_data(void)
+{
+    if (!have || !sweep_running) { con_puts("no data\r\n"); return; }
+    con_puts("data "); con_udec((uint32_t)(sweep_cfg.start / 1000)); con_puts("000 ");
+    con_udec((uint32_t)(sweep_cfg.stop / 1000)); con_puts("000 "); con_udec(sweep_cfg.points);
+    con_puts(cal_covers(sweep_cfg.start, sweep_cfg.stop) ? " 1\r\n" : " 0\r\n");
+    for (int i = 0; i < sweep_cfg.points; i++) {
+        cpx g; gamma_at(i, &g);
+        for (int k = 0; k < 2; k++) {
+            float v = k ? g.im : g.re;
+            if (v < 0) { con_putc('-'); v = -v; }
+            con_float(v, 5); con_puts(k ? "\r\n" : " ");
+        }
+        service();
+    }
+    con_puts("end\r\n");
+}
 
 void dt_poll(void)
 {

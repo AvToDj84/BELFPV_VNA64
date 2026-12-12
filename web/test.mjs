@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { Link, probe, serialNumber, flash, checkImage, encodeChunk, APP_ADDR, APP_END } from './flasher.js';
-import { command, hello, decodeCapture, toImage, tapPoint } from './remote.js';
+import { command, hello, screen, shot, decodeCapture, toImage, tapPoint } from './remote.js';
+import { parseData, readData, analyze, stretches, toCsv, toS1p, reportBody, reportDocument, fileBase } from './report.js';
 
 class MockBootloader {
   constructor({ major = 0xff, silentAfter = Infinity } = {}) {
@@ -153,5 +154,76 @@ class MockConsole {
   assert.throws(() => decodeCapture('capture 480 320\r\nW 0 0 0 0\r\n0000*2 \r\nE\r\nend\r\n'), /damaged/);
   assert.throws(() => decodeCapture('capture 480 320\r\nW 0 0 0 0\r\n0000*1 \r\n'), /whole/);
   assert.throws(() => decodeCapture('error: the screen is off\r\n'), /no picture/);
+}
+// 8. the packed picture, and "same" while nothing changed
+{
+  // 40 colours, so that the 32 the palette holds wrap around
+  const many = Array.from({ length: 40 }, (_, i) => '#' + (i + 1).toString(16).padStart(4, '0')).join('');
+  const f = decodeCapture('screen 7 rot\r\nW 0 0 49 0\r\n' + many + '\r\n@H3#f8002\r\n@2H\r\nE\r\nend\r\n');
+  assert.deepEqual([f.gen, f.rotated], [7, true]);
+  assert.deepEqual([...f.pixels.slice(38, 50)], [39, 40, 33, 9, 9, 9, 0xf800, 0xf800, 33, 33, 0xf800, 0]);
+  assert.throws(() => decodeCapture('screen 1\r\nW 0 0 0 0\r\n@\r\nE\r\nend\r\n'), /damaged/);   /* a colour never sent */
+  assert.throws(() => decodeCapture('screen 1\r\nW 0 0 0 0\r\n#00002\r\nE\r\nend\r\n'), /damaged/);
+  const replies = { 'remote screen': 'screen 3\r\nW 0 0 0 0\r\n#ffff\r\nE\r\nend\r\n', 'remote screen 3': 'same\r\n' };
+  const link = new Link(new MockConsole((l) => replies[l] ?? 'remote 1\r\n')); await link.open();
+  assert.equal((await screen(link)).gen, 3);
+  assert.equal(await screen(link, 3), null);
+  assert.equal(await screen(link, 4), 'old');      /* what an older firmware says to any `remote ...` */
+  assert.equal(await shot(link), 'old');
+  replies['remote shot'] = replies['remote screen'];
+  assert.equal((await shot(link)).pixels[0], 0xffff);
+  await link.close();
+}
+// 9. the report
+{
+  // a series resonance: 55 ohm at 5.8 GHz
+  const f0 = 5.8e9, start = 4.9e9, stop = 6.3e9, n = 201;
+  const gamma = Array.from({ length: n }, (_, i) => {
+    const f = start + (stop - start) * i / (n - 1), R = 55, x = 500 * (f / f0 - f0 / f), d = (R + 50) ** 2 + x * x;
+    return [((R - 50) * (R + 50) + x * x) / d, x * (R + 50 - (R - 50)) / d];
+  });
+  const sent = `data ${start} ${stop} ${n} 1\r\n` + gamma.map(([a, b]) => a.toFixed(5) + ' ' + b.toFixed(5)).join('\r\n') + '\r\nend\r\n';
+  assert.equal(parseData(sent).gamma.length, n);
+  assert.throws(() => parseData(sent.slice(0, -20)), /whole/);
+  const rep = analyze({ ...parseData(sent), version: 'v<1>', warm: false });
+  assert.ok(Math.abs(rep.best.f - f0) <= 7e6 && Math.abs(rep.best.swr - 1.1) < 0.01);
+  assert.ok(Math.abs(rep.best.r - 55) < 0.5 && Math.abs(rep.best.x) < 4);
+  assert.equal(rep.bands.length, 1);
+  assert.ok(rep.main.lo < f0 && rep.main.hi > f0 && Math.abs(stretches(rep.points, 2)[0].lo - rep.main.lo) < 1);
+  assert.equal(rep.channels.length, 1);            /* 1.2 GHz is outside the sweep */
+  assert.equal(rep.channels[0].rows[3].cells[3].mhz, 5800);
+  assert.ok(Math.abs(rep.channels[0].rows[3].cells[3].swr - 1.1) < 0.02);
+  assert.equal(toCsv(rep).trim().split('\n').length, n + 1);
+  assert.match(toS1p(rep), /# Hz S RI R 50\n4900000000 /);
+  const at = new Date(2026, 11, 12, 17, 5);
+  assert.equal(fileBase('', at), 'mafiavna64-report-20261212-1705');
+  assert.equal(fileBase('Lolli / pop: №2', at), 'mafiavna64-Lolli-pop-№2-20261212-1705');
+  const named = reportDocument(rep, 'uk', 'data:image/png;base64,AAAA', at, '<b>x</b>');
+  assert.ok(named.includes('Антена: <strong>&lt;b') && !named.includes('<b>x</b>'));      /* the name is text, never markup */
+  assert.match(toS1p(rep, 'Lolli'), /! Antenna: Lolli\n# Hz S RI/);
+  for (const lang of ['en', 'uk']) {
+    const doc = reportDocument(rep, lang, 'data:image/png;base64,AAAA', at);
+    assert.ok(doc.includes('data:image/png;base64,AAAA') && doc.includes('mafiavna64-report-20261212-1705.s1p') && doc.includes('v&lt;1&gt;'));
+    assert.ok(!/undefined|NaN/.test(doc.replace(/<script>[\s\S]*<\/script>/, '')), 'a hole in the report');
+  }
+  assert.ok(!reportBody(rep, 'en', 400).includes('alert'));
+  assert.ok(!reportBody({ ...rep, warm: true }, 'en', 400).includes('alert'));              /* 4.9 GHz: the drift is a low band matter */
+  assert.ok(reportBody({ ...rep, warm: true, start: 50000 }, 'en', 400).includes('alert ok'));
+  assert.ok(reportBody({ ...rep, cal: false }, 'en', 400).includes('alert poor'));
+  // nothing connected to the port: total reflection everywhere
+  const open = analyze({ start, stop, cal: true, warm: true, version: '', gamma: gamma.map(() => [1, 0]) });
+  assert.equal(open.bands.length, 0);
+  assert.ok(!/undefined|NaN/.test(reportBody(open, 'uk', 400)));
+  // an older firmware answers "remote 1": the NanoVNA commands then, and no data before the first sweep
+  const replies = { 'remote data': 'remote 1\r\n', cal: 'open short load applied temp moved: recalibrate\r\n', sweep: '1000000 2000000 3\r\n',
+    'data 0': '1.000000000e-01 0.000000000e+00\r\n'.repeat(3), version: 'MafiaVNA64 v0.4.0 Dec 1 2026\r\n' };
+  const link = new Link(new MockConsole((l) => replies[l])); await link.open();
+  const old = await readData(link);
+  assert.deepEqual([old.cal, old.warm, old.version, old.gamma.length, old.gamma[0][0]], [true, true, 'v0.4.0', 3, 0.1]);
+  replies['data 0'] = '0.000000000 0.000000000\r\n'.repeat(3);
+  assert.equal(await readData(link), null);
+  replies['remote data'] = 'no data\r\n';
+  assert.equal(await readData(link), null);
+  await link.close();
 }
 console.log('ALL PASSED');

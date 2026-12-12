@@ -17,7 +17,9 @@ void lcd_off(void);
 void lcd_cmd(uint8_t c, const uint8_t *d, int n);
 void lcd_fill(int x, int y, int w, int h, uint16_t c);
 void lcd_blit(int x, int y, int w, int h, const uint16_t *px);
-void lcd_capture(int on);
+#define CAP_MIRROR 2                     /* packed, and the panel is left alone */
+void lcd_capture(int on);                /* 0 off, 1 as text, CAP_MIRROR */
+extern uint32_t lcd_draws;
 void lcd_capture_sink(void (*w)(int, int, int, int), void (*r)(uint16_t, uint32_t));   /* panel muted; 0 ends */
 void lcd_test_card(void);
 

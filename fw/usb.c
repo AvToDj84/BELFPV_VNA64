@@ -241,7 +241,7 @@ void con_float(float v, int decimals)
     con_udec((uint32_t)ip);
     if (decimals) { con_putc('.'); char b[12]; for (int i = decimals - 1; i >= 0; i--) { b[i] = '0' + fp % 10; fp /= 10; } con_write(b, decimals); }
 }
-void con_flush(void) { for (uint32_t t = 0; (tx_head != tx_tail || tx_busy) && configured && t < 4000000; t++) { wdt_feed(); usb_poll(); } }
+void con_flush(void) { for (uint32_t t = 0; (tx_head != tx_tail || tx_busy) && configured && !tx_stalled && t < 4000000; t++) { wdt_feed(); usb_poll(); } }
 static uint32_t sof_ms;
 int usb_configured(void) { return configured; }
 int usb_linked(void) { return configured && ms_ticks - sof_ms < 500; }
@@ -372,6 +372,7 @@ void usb_take_line(void)
     if (!line_ready) return;
     console_line(rx_line);
     con_puts("ch> ");
+    con_flush();                /* the tail now: the main loop would send one packet a sweep point */
     rx_len = 0; line_ready = 0;
     ep_set_rx(2, RX_VALID);
 }

@@ -4,6 +4,7 @@
 void ui_background(void);
 void ui_redraw(void);
 void ui_command(int argc, char **argv);
+void ui_remote(int argc, char **argv);    /* `remote screen|data`: the web page */
 void sd_command(int argc, char **argv);   /* sd.c */
 
 /* display state and config, for store.c */

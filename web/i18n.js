@@ -22,5 +22,5 @@ export function startLang(TXT, onChange = () => {}) {
     lang = b.dataset.lang; try { localStorage.setItem('lang', lang); } catch { /* storage blocked */ }
     apply();
   }));
-  return { t, apply };
+  return { t, apply, lang: () => lang };
 }

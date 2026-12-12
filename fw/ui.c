@@ -2172,7 +2172,7 @@ static void cmd_ui(int argc, char **argv)
         int hold = j[0] == 'L' || j[0] == 'R', reps = streq(j, "rr") ? 2 : 1;
         for (int k = 0; k < reps; k++) {
             jog_event(d, 1);
-            if (hold) { uint32_t t0 = ms_ticks; while (ms_ticks - t0 < 750) service(); jog_event(d, 2); }
+            if (hold) { jog_down -= 750; jog_event(d, 2); }      /* dated back: no need to wait */
             if (jog_dir) jog_event(d, 0);
         }
     }
@@ -2201,6 +2201,26 @@ static void cmd_ui(int argc, char **argv)
     else { con_puts("usage: ui [state|tap <x> <y>|jog l|r|L|R|rr|menu <name>|select <row>|labels|redraw]\r\n"); return; }
     if (dirty) render();
     print_ui();
+}
+/* `remote screen [n]`: "same" while the screen still is number n, else the picture, taken without
+ * touching the panel, so the web page can ask many times a second. `remote shot`: the picture of the
+ * measurement, for the report. `remote data`: what was measured. */
+void ui_remote(int argc, char **argv)
+{
+    if (streq(argv[1], "data")) {
+        if (dt_active()) dt_data(); else con_puts("vna\r\n");     /* AetherVNA screens: `data` serves */
+        return;
+    }
+    int seen, shot = streq(argv[1], "shot");
+    if (!shot && !streq(argv[1], "screen")) { con_puts("usage: remote [screen [n]|shot|data]\r\n"); return; }
+    if (!lcd_ready) { con_puts("error: the screen is off\r\n"); return; }
+    if (!shot && argc > 2 && decval(argv[2], &seen) && (uint32_t)seen == lcd_draws % 1000000000u) { con_puts("same\r\n"); return; }
+    con_puts("screen "); con_udec(lcd_draws % 1000000000u); con_puts(dt_active() ? " rot\r\n" : "\r\n");
+    lcd_capture(CAP_MIRROR);
+    if (dt_active()) dt_mirror(shot);
+    else { uint16_t d = dirty; ui_render_screen(); dirty |= d; }     /* the panel still gets what is pending */
+    lcd_capture(0);
+    con_puts("end\r\n");
 }
 void ui_command(int argc, char **argv)
 {

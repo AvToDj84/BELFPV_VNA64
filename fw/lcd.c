@@ -68,8 +68,13 @@ void lcd_cmd(uint8_t c, const uint8_t *d, int n)
  * The panel cannot be read back, so `lcd capture` redraws the screen with
  * this on: each window as "W x0 y0 x1 y1", then its pixels in drawing order
  * as runs "cccc*n" (RGB565 hex, count), then "E". host/screenshot.py turns it
- * into a PNG. */
-static uint8_t cap, mute;
+ * into a PNG.
+ * Packed (`remote screen`, the web page), about four times shorter: a run is a
+ * character '@'..'_' (one of the last 32 new colours) or "#cccc" (a new one),
+ * followed by its length when that is over 1. */
+static uint8_t cap, mute, packed;
+uint32_t lcd_draws;                      /* windows drawn outside captures: has the screen changed? */
+static uint16_t pal[32]; static uint32_t pal_n;          /* new colours of this packed capture */
 static uint16_t cap_c; static uint32_t cap_n; static int cap_k;
 static void (*sink_win)(int x0, int y0, int x1, int y1);   /* capture to somewhere other than the console */
 static void (*sink_run)(uint16_t c, uint32_t n);
@@ -77,6 +82,14 @@ static void cap_flush(void)
 {
     if (!cap_n) return;
     if (sink_run) sink_run(cap_c, cap_n);
+    else if (packed) {
+        uint32_t i = 0, used = pal_n < 32 ? pal_n : 32;
+        while (i < used && pal[i] != cap_c) i++;
+        if (i < used) con_putc((char)('@' + i));
+        else { pal[pal_n++ & 31] = cap_c; con_putc('#'); con_hex(cap_c, 4); }
+        if (cap_n > 1) con_udec(cap_n);
+        if (++cap_k == 64) { cap_k = 0; con_puts("\r\n"); }
+    }
     else {
         con_hex(cap_c, 4); con_putc('*'); con_udec(cap_n); con_putc(' ');
         if (++cap_k == 12) { cap_k = 0; con_puts("\r\n"); }
@@ -90,8 +103,9 @@ static void cap_px(uint16_t c, uint32_t n)
 }
 void lcd_capture(int on)
 {
-    if (!on) { cap_flush(); cap = 0; return; }
+    if (!on) { cap_flush(); cap = 0; mute = 0; return; }
     cap = 1; cap_n = 0; cap_k = 0;
+    packed = on == CAP_MIRROR; mute = on == CAP_MIRROR; pal_n = 0;
 }
 /* Capture into callbacks with the panel left alone (it already shows the screen). */
 void lcd_capture_sink(void (*w)(int, int, int, int), void (*r)(uint16_t, uint32_t))
@@ -101,6 +115,7 @@ void lcd_capture_sink(void (*w)(int, int, int, int), void (*r)(uint16_t, uint32_
 }
 static void lcd_window(int x0, int y0, int x1, int y1)
 {
+    if (!cap) lcd_draws++;
     if (cap) {
         cap_flush(); cap_k = 0;
         if (sink_win) sink_win(x0, y0, x1, y1);
@@ -125,7 +140,10 @@ static void lcd_end(void)
 static void lcd_push(const uint16_t *px, int n)
 {
     if (!mute) for (int i = 0; i < n; i++) { spi_tx(px[i] >> 8); spi_tx(px[i] & 0xFF); }
-    if (cap) for (int i = 0; i < n; i++) cap_px(px[i], 1);
+    if (cap) for (int i = 0, j; i < n; i = j) {        /* a run at a time: a capture is mostly long runs */
+        for (j = i + 1; j < n && px[j] == px[i]; j++) ;
+        cap_px(px[i], (uint32_t)(j - i));
+    }
 }
 void lcd_blit(int x, int y, int w, int h, const uint16_t *px)
 {

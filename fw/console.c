@@ -214,7 +214,9 @@ void console_line(char *line)
     if (streq(c, "help")) cmd_help();
     else if (streq(c, "version")) { con_puts("MafiaVNA64 " GIT_VERSION " " __DATE__ " " __TIME__ "\r\n"); }
     else if (streq(c, "info")) cmd_info();
-    else if (streq(c, "remote")) con_puts("remote 1\r\n");      /* the web page: capture and tap know the DipStick screens */
+    else if (streq(c, "remote")) {                   /* the web page: capture and tap know the DipStick screens */
+        if (argc_ == 1) con_puts("remote 1\r\n"); else ui_remote(argc_, argv_);
+    }
     else if (streq(c, "sweep")) {
         if (argc_ == 1) { put_u64(sweep_cfg.start); con_putc(' '); put_u64(sweep_cfg.stop); con_putc(' '); con_udec(sweep_cfg.points); nl(); return; }
         uint64_t a, b = sweep_cfg.stop, p = sweep_cfg.points;
