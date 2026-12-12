@@ -42,8 +42,8 @@ static void mm(int i){ tap_p(160, i ? 22+46+i*62+30 : 22+54); }             /* m
 static void wizard(void){ part=0; jog(1,1); part=1; jog(1,1); part=2; jog(1,1); assert(cal_on); }
 #include "slotpick.h"
 int usb, saved; int nslots(void);
-/* our settings sector: { en, trim, 3 x (lo, hi) } */
-static unsigned short keep[7]={0x0100,1234,1300,0,0,0,0}; static int kept;     /* trim on, one custom range */
+/* our settings sector: { en, opt, 3 x (lo, hi) } */
+static unsigned short keep[7]={0x0101,1234,1300,0,0,0,0}; static int kept;     /* an older build's sector (no layout bit), one custom range */
 int dt_store_load(void*p,int n){assert(n==sizeof keep); memcpy(p,keep,n); return 0;}
 int dt_store_save(const void*p,int n){assert(n==sizeof keep); memcpy(keep,p,n); kept++; return 0;}
 int main(void){
@@ -60,12 +60,12 @@ int main(void){
   jog(1,1); wizard(); menu(0); sweep(); shot("chan.ppm");
   jog(-1,1); shot("menu.ppm"); mm(1); shot("rcal.ppm"); jog(-1,1); mm(2); sweep();
   jog(-1,1); mm(4); shot("settings.ppm"); usb=1; dt_poll(); shot("usb.ppm");
-  menu(3); shot("about.ppm"); jog(1,0); jog(1,1); tap_p(40,470); shot("back.ppm");   /* About and back */
+  menu(2); shot("about.ppm"); jog(1,0); jog(1,1); tap_p(40,470); shot("back.ppm");   /* About and back */
   int n=kept; assert(keep[1]==1234);
-  menu(0); assert(kept==n+1 && (keep[0]&0x0FFF)==0x0301);         /* language saved, trim read back and kept; bit 1: the 7-slot layout */
+  menu(0); assert(kept==n+1 && (keep[0]&0x0FFF)==0x0200);         /* language saved (Ukrainian); bit 1: the 7-slot layout */
   assert(keep[1]==1234 && keep[2]==1300);                         /* custom range survives load and calibration */
-  menu(0); menu(1); assert(kept==n+3 && (keep[0]&0x0FFF)==0x0200);     /* trim saved */
-  menu(2); assert(kept==n+3); jog(-1,1);
+  menu(0); assert(kept==n+2 && (keep[0]&0x0FFF)==0x0201);         /* and back to English */
+  menu(1); assert(kept==n+2); jog(-1,1);                          /* battery: nothing to save */
   mm(1); shot("ranges.ppm");
   tap_p(160,22+2*38+19); assert((keep[0]>>12)==3);                              /* the chosen range is saved */
   /* every range keeps its own calibration in its own slot; opening a range brings it back */
@@ -88,6 +88,7 @@ int main(void){
     jog(1,1); wizard(); menu(1); menu(1);
     assert(nslots() == base + 3 && !cal_range(&cs, &ce, &cn) && cs == 4900000000ull && ce == 6300000000ull && cn == 201);
     menu(0); sweep(); assert(sweep_cfg.start == 4950000000ull && cal_on); check_swr();
+    jog(-1,1); mm(1); tap_p(160,22+4*38+19); sweep(); usb=0; dt_poll(); shot("check.ppm");   /* 4.90-6.30 GHz, its calibration brought back */
   }
   /* which slot a save takes */
   { slot_cand_t c[7]; for (int i = 0; i < 7; i++) c[i] = (slot_cand_t){ 0, 0, 0 };

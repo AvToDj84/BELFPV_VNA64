@@ -9,7 +9,7 @@
  * reaches 0x08050000), never the bootloader (0x08000000-0x08003FFF), never
  * the option bytes:
  *   0x08050000 + n * 0x6000   slot n (0-6), 24 KB: sweep, display, calibration
- *   0x0807A000                DipStick, 2 KB: language, trim hint, custom ranges
+ *   0x0807A000                DipStick, 2 KB: language, custom ranges, chosen range
  *   0x0807F000                config, 4 KB: touch map, display flip
  * Each record is erased, written, then given its header (magic, length,
  * CRC32) last, so an interrupted save reads as empty. Slot 0 is recalled at

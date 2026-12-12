@@ -1,60 +1,65 @@
 # MafiaVNA64
 
-Прошивка для **LiteVNA 64**, щоб швидко перевіряти FPV-антени. Українська мова за замовчуванням, англійська в налаштуваннях.
+Firmware for the **LiteVNA 64** made for quick FPV antenna checks. English by default, Ukrainian in Settings.
 
-[English below](#english)
+[Українською нижче](#українською)
 
-| Перевірка антени | Таблиця каналів | Про прилад |
+| Antenna check | Channel table | About |
 |---|---|---|
-| ![Перевірка антени](docs/screens/check.png) | ![Таблиця каналів](docs/screens/channels.png) | ![Про прилад](docs/screens/about.png) |
+| ![Antenna check](docs/screens/check.png) | ![Channel table](docs/screens/channels.png) | ![About](docs/screens/about.png) |
 
-*Знімки з симулятора, дані антени штучні.*
+*Screenshots from the simulator, the antenna data is artificial.*
 
-## Що вміє
+## What it does
 
-- **Перевірка антени:** найкраща частота, КСХ, де антена працює, графік. Підказка «КОРОТШЕ / ДОВШЕ на N%»: наскільки обрізати або наростити антену (її можна вимкнути в налаштуваннях, пункт «Обрізання»).
-- **Канали:** таблиця 5.8 ГГц (A, B, E, F, R, L, X) і набір 1.2 ГГц, колір за КСХ.
-- **Калібрування порту 1** (OPEN, SHORT, LOAD) з підказками. Для кожного діапазону своє калібрування: «Усі частоти», 50-1000 МГц, 1-2 ГГц, 2-4 ГГц, 4.90-6.30 ГГц і два власні. Вони лежать у слотах приладу 0-6 (ті самі, що SAVE/RECALL на екрані VNA) і підтягуються самі, коли обираєш діапазон. Таблиці каналів калібруються на діапазоні, що їх містить. Повторне калібрування діапазону замінює його слот; коли вільних слотів нема, стирається найстаріший.
-- **Свої діапазони** (два), мова і вибраний діапазон зберігаються після вимкнення.
-- Звичайний екран VNA залишається (пункт «Екран VNA»).
+- **Antenna check:** best frequency, SWR, where the antenna works, a graph.
+- **Channels:** the 5.8 GHz table (A, B, E, F, R, L, X) and a 1.2 GHz set, coloured by SWR.
+- **Port 1 calibration** (OPEN, SHORT, LOAD) with on-screen guidance. Every range has its own calibration: All frequencies, 50-1000 MHz, 1-2 GHz, 2-4 GHz, 4.90-6.30 GHz and two custom ranges. They are kept in the device's flash slots 0-6 (the same slots as SAVE and RECALL on the VNA screen) and come back by themselves when you pick a range. The channel tables are calibrated on the range that contains them. Calibrating a range again replaces its slot; when no slot is free, the oldest one is erased.
+- Two custom ranges, the language and the chosen range are kept over power off.
+- The ordinary VNA screen is still there (the "VNA screen" item).
 
-## Увага
+## Warning
 
-- Тільки **LiteVNA 64** (Zeenko). Перевірено на одному приладі, апаратна ревізія 2.
-- **Без жодних гарантій.** Прошиваєш на свій ризик.
-- Збереження калібрування або налаштувань пише у флеш і **може стерти калібрування штатної прошивки**.
-- Перед поверненням на штатну прошивку виконай `config erase` у консолі (див. [NOTES.md](NOTES.md)).
-- Це незалежний проєкт. Він не пов'язаний із Zeenko, AetherSDR чи HamRadioDude.
+- Only for the **LiteVNA 64** (Zeenko). Tested on one unit, hardware revision 2.
+- **No warranty. Flash at your own risk.**
+- Saving a calibration or settings writes to flash and **may erase the stock firmware's calibration**.
+- Before you go back to the stock firmware, run `config erase` in the console (see [NOTES.md](NOTES.md)).
+- This is an independent project. It is not affiliated with Zeenko, AetherSDR or HamRadioDude.
 
-## Прошивка
+## Flashing
 
-1. Збери `fw/mafiavna64.bin` (нижче).
-2. Режим оновлення: вимкни прилад, затисни джойстик, увімкни, відпусти.
-3. Запиши файл прошивальником протоколу NanoVNA V2 (`bootload_firmware.py` з [NanoVNA2-firmware](https://github.com/nanovna-v2/NanoVNA2-firmware)):
+1. Build `fw/mafiavna64.bin` (below), or take it from the [Releases](../../releases).
+2. Update mode: power off, hold the jog, power on, release.
+3. Write the file with a NanoVNA V2 protocol flasher (`bootload_firmware.py` from [NanoVNA2-firmware](https://github.com/nanovna-v2/NanoVNA2-firmware)):
 
 ```sh
 python3 bootload_firmware.py -s /dev/cu.usbmodemXXXX -f fw/mafiavna64.bin
 ```
 
-Завантажувач прошивка не чіпає.
+The firmware never touches the bootloader.
 
-## Збірка
+## Building
 
-Потрібен [Arm GNU Toolchain](https://developer.arm.com/downloads/-/arm-gnu-toolchain-downloads) (перевірено з 16.2; gcc 8 не збирає).
+You need the [Arm GNU Toolchain](https://developer.arm.com/downloads/-/arm-gnu-toolchain-downloads) (tested with 16.2; gcc 8 does not build it).
 
 ```sh
 make -C fw
 ```
 
-Симулятор екранів: `cd sim && ./run.sh` (Linux, `gcc -m32`).
+Screen simulator: `cd sim && ./run.sh` (Linux, `gcc -m32`).
 
-## English
+## Українською
 
-Firmware for the **LiteVNA 64** made for quick FPV antenna checks: best frequency and SWR, usable ranges, a graph, a "shorten / lengthen by N%" hint, 5.8 GHz (A, B, E, F, R, L, X) and 1.2 GHz channel tables and a guided port 1 calibration. Ukrainian by default, English in Settings. The ordinary VNA screen is still there.
+Прошивка для **LiteVNA 64**, щоб швидко перевіряти FPV-антени. Англійська мова за замовчуванням, українська в налаштуваннях.
 
-Only for the LiteVNA 64 (tested on one unit, hardware revision 2). **No warranty; flash at your own risk.** Saving writes to flash and may erase the stock firmware's calibration. Not affiliated with Zeenko, AetherSDR or HamRadioDude. Build with `make -C fw`, flash `fw/mafiavna64.bin` with a NanoVNA V2 protocol flasher.
+- **Перевірка антени:** найкраща частота, КСХ, де антена працює, графік.
+- **Канали:** таблиця 5.8 ГГц (A, B, E, F, R, L, X) і набір 1.2 ГГц, колір за КСХ.
+- **Калібрування порту 1** (OPEN, SHORT, LOAD) з підказками. Для кожного діапазону своє калібрування: «Усі частоти», 50-1000 МГц, 1-2 ГГц, 2-4 ГГц, 4.90-6.30 ГГц і два власні. Вони лежать у слотах приладу 0-6 (ті самі, що SAVE/RECALL на екрані VNA) і підтягуються самі, коли обираєш діапазон. Повторне калібрування діапазону замінює його слот; коли вільних слотів нема, стирається найстаріший.
+- Звичайний екран VNA залишається.
 
-## Подяки / Credits
+**Без жодних гарантій, прошиваєш на свій ризик.** Тільки LiteVNA 64 (Zeenko). Збереження пише у флеш і може стерти калібрування штатної прошивки; перед поверненням на неї виконай `config erase`. Збірка: `make -C fw`. Прошивка: режим оновлення (вимкни, затисни джойстик, увімкни, відпусти) і `bootload_firmware.py`, як вище.
+
+## Credits
 
 - [**AetherVNA**](https://github.com/aethersdr/AetherVNA), the AetherSDR project (GPL-3.0-or-later): the firmware underneath. Its README: [docs/AetherVNA.md](docs/AetherVNA.md).
 - [**NanoVNA-DipStick**](https://github.com/HamRadioDude/NanoVNA-DipStick), HamRadioDude (GPL-3.0-or-later): screen toolkit, fonts, calibration wizard and the idea of the screens.
@@ -64,11 +69,12 @@ Only for the LiteVNA 64 (tested on one unit, hardware revision 2). **No warranty
 
 - FPV screens in `fw/dt/`, shown at power-on.
 - Port 1 only calibration (`cal_solve1`), re-solved on recall.
+- One calibration per range in the flash slots, recalled when the range is picked.
 - Settings saved at `0x0807A000`.
 - Image limited to the first 256 KB of flash.
 - Renamed to MafiaVNA64, including the USB device name.
 
-## Ліцензія / License
+## License
 
 [GPL-3.0-or-later](LICENSE).
 

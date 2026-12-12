@@ -1,4 +1,4 @@
-// QR codes shown on the About screen (generated into dt_qr.c by tools/dtqr.py)
+// The QR code of the repository, shown on the About screen
 // GPL v3 or later, same as NanoVNA-D.
 #pragma once
 #include <stdint.h>
@@ -9,5 +9,4 @@ typedef struct {
   uint8_t stride;        // bytes per row
 } dt_qr_t;
 
-extern const dt_qr_t dt_qr_coffee;   // Buy Me a Coffee page
-extern const dt_qr_t dt_qr_youtube;  // Dude Tested YouTube channel
+extern const dt_qr_t dt_qr_repo;     // https://github.com/BUSHA/MafiaVNA64

@@ -6,7 +6,7 @@ GIT_VERSION := $(shell git describe --always --dirty --tags 2>/dev/null || echo 
 CFLAGS = -mcpu=cortex-m4 -mthumb -mfpu=fpv4-sp-d16 -mfloat-abi=hard -O2 -ffreestanding -nostdlib \
          -Wall -Wextra -Werror -fno-builtin -fsingle-precision-constant -DGIT_VERSION='"$(GIT_VERSION)"'
 SRC = main.c gpio.c usb.c console.c vna.c ui.c lcd.c sd.c store.c rtc.c fonts.c font5x7.c
-DT = dt/dt_port.o dt/dt_screens.o dt/dt_gfx.o dt/dt_fonts.o dt/dt_cyr.o
+DT = dt/dt_port.o dt/dt_screens.o dt/dt_gfx.o dt/dt_fonts.o dt/dt_cyr.o dt/dt_qr.o
 dt/%.o: dt/%.c
 	$(CC) $(filter-out -Werror -nostdlib -fno-builtin -fsingle-precision-constant,$(CFLAGS)) -ffunction-sections -fdata-sections -fno-math-errno -fbuiltin -c -o $@ $<
 all: mafiavna64.bin

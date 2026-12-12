@@ -9,6 +9,7 @@
 #include "../hw.h"
 #include "dt_port.h"
 #include "dt_screens.h"
+#include "dt_qr.h"
 
 int store_save(int n);                       /* store.c: slot 0 is recalled at power-on */
 int store_recall(int n);                     /* store.c: sweep, settings and calibration of slot n */
@@ -61,7 +62,7 @@ static uint8_t save_state, usb_was;             /* 0 not saved, 1 saved, 2 faile
 static uint8_t saved_slot;                      /* the slot the last save went to */
 static char saved_buf[40];                     /* "saved, slot N" (Ukrainian: 2 bytes a letter) */
 static uint8_t cal_step, cal_done, cal_warn, cal_busy, cal_all, cal_from;
-static uint8_t active, view, sel, have, dirty, trim;     /* trim hint: off */
+static uint8_t active, view, sel, have, dirty;
 static uint32_t seen;
 static sweep_cfg_t saved_cfg;
 static uint8_t saved_running;
@@ -137,24 +138,25 @@ static void go(int v)
     sweep_running = 1;
 }
 
-/* language, trim hint, custom ranges and the chosen range, kept over power off.
- * The trim byte: bit 0 the hint, bit 1 the range numbers are of the 7-slot layout (older: ignored), bits 4-7 the range + 1 (0: none saved). */
-typedef struct { uint8_t en, trim; mhz_t custom[NKEEP]; } keep_t;
+/* language, custom ranges and the chosen range, kept over power off.
+ * The opt byte: bit 0 unused (the removed trim hint), bit 1 the range numbers are of the 7-slot layout (older: ignored),
+ * bits 4-7 the range + 1 (0: none saved). The sector's layout stays, so an older build still reads it. */
+typedef struct { uint8_t en, opt; mhz_t custom[NKEEP]; } keep_t;
 static uint8_t keep_failed, kept_range;      /* kept_range: range + 1 */
 static void keep_save(void)
 {
     kept_range = (uint8_t)((range_i == R_ZOOM ? zoom_from : range_i) + 1);
-    keep_t k = { (uint8_t)dt_en, (uint8_t)(trim | 2 | kept_range << 4), { custom[0], custom[1], { 0, 0 } } };
+    keep_t k = { (uint8_t)dt_en, (uint8_t)(2 | kept_range << 4), { custom[0], custom[1], { 0, 0 } } };
     keep_failed = dt_store_save(&k, sizeof k) != 0;
 }
 static void keep_load(void)
 {
     keep_t k;
     if (dt_store_load(&k, sizeof k)) return;
-    dt_en = k.en & 1; trim = k.trim & 1;
+    dt_en = k.en & 1;
     for (int i = 0; i < NCUST; i++)
         if (k.custom[i].hi <= 6300 && k.custom[i].hi > k.custom[i].lo) custom[i] = k.custom[i];
-    int r = k.trim & 2 ? (k.trim >> 4) - 1 : -1;
+    int r = k.opt & 2 ? (k.opt >> 4) - 1 : -1;
     if (r >= 0 && r < NR && (r < NPRE || custom[r - NPRE].hi)) { range_i = (uint8_t)r; kept_range = (uint8_t)(r + 1); }
 }
 
@@ -360,13 +362,11 @@ static void model(dt_model_t *M)
     case V_SET:
         M->title = TR("НАЛАШТУВАННЯ", "SETTINGS");
         it[0].label = TR("Мова", "Language");        it[0].value = TR("Українська", "English");
-        it[1].label = TR("Обрізання", "Trim hint");  it[1].value = trim ? TR("увімк", "on") : TR("вимк", "off");
         { char *p = dt_fmt_fixed(name_buf[NR], vbat_volts(), 2); add(p, TR(" В", " V")); }
-        it[2].label = TR("Батарея", "Battery");      it[2].value = name_buf[NR];
-        it[3].label = TR("Про прилад", "About");
-        M->n_items = 4; k[0] = back;
-        M->note = keep_failed ? TR("Не вдалося зберегти налаштування.", "Could not save the settings.")
-                              : TR("Обрізання рахується до середини діапазону.", "Trim is relative to the middle of the range.");
+        it[1].label = TR("Батарея", "Battery");      it[1].value = name_buf[NR];
+        it[2].label = TR("Про прилад", "About");
+        M->n_items = 3; k[0] = back;
+        if (keep_failed) M->note = TR("Не вдалося зберегти налаштування.", "Could not save the settings.");
         break;
     case V_ABOUT:                            /* the text is drawn by draw_about() */
         M->screen = DT_SCR_LIST; M->title = TR("ПРО ПРИЛАД", "ABOUT");
@@ -413,12 +413,6 @@ static void model(dt_model_t *M)
 static dt_color_t swr_color(float s) { return s <= 1.5f ? C->good : s <= 2.0f ? C->accent : C->warn; }
 static void txt(int x, int y, const dt_font_t *f, dt_color_t c, int al, const char *s) { dt_text(x, y, f, c, al, dt_strdup(s)); }
 static char *swr_str(char *p, float s) { return s < 9.995f ? dt_fmt_fixed(p, s, 2) : add(p, ">10"); }
-static void line_row(int y, const char *label, const char *value, dt_color_t vc)
-{
-    dt_text(14, y + 7, &dt_font_body, C->muted, DT_LEFT, label);
-    txt(DT_W - 14, y + 3, &dt_font_big, vc, DT_RIGHT, value);
-    dt_hline(0, y + 31, DT_W, 1, C->rule);
-}
 static void range_str(char *b, const range_t *g)
 {
     char *p;
@@ -541,13 +535,6 @@ static void draw_check(void)
         p = dt_fmt_fixed(p, r, 1); p = add(p, x < 0 ? " " MINUS " j" : " + j"); p = dt_fmt_fixed(p, x < 0 ? -x : x, 1); add(p, " " OHM);
         txt(14, y + 4, &dt_font_body, C->muted, DT_LEFT, b); y += 22;
     }
-    if (trim && R.swr <= 3.0f && range_i) {  /* resonance below the middle of the range: the antenna is long */
-        uint64_t centre = (sweep_cfg.start + sweep_cfg.stop) / 2;
-        float pct = (float)(int64_t)(centre - R.best) / (float)centre * 100.0f;
-        p = add(b, pct > 0.3f ? TR("КОРОТШЕ на ", "SHORTEN by ") : pct < -0.3f ? TR("ДОВШЕ на ", "LENGTHEN by ") : TR("В ЦІЛІ", "ON TARGET"));
-        if (pct > 0.3f || pct < -0.3f) { p = dt_fmt_fixed(p, pct < 0 ? -pct : pct, 1); add(p, "%"); }
-        txt(14, y + 2, &dt_font_big, C->accent_text, DT_LEFT, b); y += 28;
-    }
     graph(&R, y + 8, DT_KEYS_Y - 22 - (y + 8));
 }
 
@@ -623,6 +610,11 @@ static void draw_about(void)
     dt_text(14, 280, &dt_font_small, C->muted, DT_LEFT, TR("ЛІЦЕНЗІЯ", "LICENSE"));
     dt_text(14, 298, &dt_font_body, C->text, DT_LEFT, TR("GNU GPL 3.0 або новіша", "GNU GPL 3.0 or later"));
     dt_text(14, 320, &dt_font_body, C->para, DT_LEFT, TR("Без жодних гарантій.", "No warranty."));
+    {                                        /* the repository's QR code: a white tile with a 2-module margin */
+        const dt_qr_t *q = &dt_qr_repo; int s = 3, side = (q->n + 4) * s, x = (DT_W - side) / 2, y = DT_KEYS_Y - 4 - side;
+        dt_rect(x, y, side, side, DT_RGB(255, 255, 255));
+        dt_bits(x + 2 * s, y + 2 * s, q->bits, q->n, q->stride, s, DT_RGB(0, 0, 0));
+    }
 }
 
 static void draw_extra(void)
@@ -799,7 +791,7 @@ static void zoom_in(int i)
 }
 
 /* ---------- input ---------- */
-static int items(void) { return view == V_MENU ? 6 : view == V_RANGES ? NR : view == V_SET ? 4 : view == V_CALDONE ? 3 : view == V_SAVEASK ? 2 : 0; }
+static int items(void) { return view == V_MENU ? 6 : view == V_RANGES ? NR : view == V_SET ? 3 : view == V_CALDONE ? 3 : view == V_SAVEASK ? 2 : 0; }
 /* the calibration and its sweep go to a slot of their own (the same slots 0-6 as SAVE and RECALL on the VNA screen),
  * so every range keeps its calibration; opening a range recalls the one it needs */
 static void save_calibration(void)
@@ -834,8 +826,8 @@ static void open_item(void)
         if (sel) save_calibration();
         view = V_CALDONE; sel = 1; dirty = 1; return;
     case V_SET:
-        if (sel == 0) { dt_en ^= 1; keep_save(); } else if (sel == 1) { trim ^= 1; keep_save(); }
-        else if (sel == 3) view = V_ABOUT;
+        if (sel == 0) { dt_en ^= 1; keep_save(); }
+        else if (sel == 2) view = V_ABOUT;
         dirty = 1; return;
     }
 }
@@ -874,7 +866,7 @@ static void key_press(int k)
         if (k == 0) cal_back(); else if (k == 1 && cal_warn) cal_advance(); else cal_do_measure();
         return;
     case V_EDIT: go(V_MENU); return;
-    case V_ABOUT: go(V_SET); sel = 3; return;
+    case V_ABOUT: go(V_SET); sel = 2; return;
     case V_CHAN:
         if (k < 2) { chan_i ^= 1; go(V_CHAN); } else if (k == 2) cal_pick(); else go(V_MENU);
         return;
