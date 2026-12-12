@@ -82,6 +82,7 @@
   </section>
 
   <p class="muted" data-t="foot"></p>
+  <p><a href="https://github.com/BUSHA/MafiaVNA64" target="_blank" rel="noopener">github.com/BUSHA/MafiaVNA64</a></p>
 </main>
 
 <script type="module">
@@ -89,7 +90,7 @@ import { Link, probe, serialNumber, flash, checkImage, sha256Hex, APP_ADDR } fro
 
 const TXT = {
   en: {
-    intro: 'Flash the LiteVNA 64 from the browser. No driver, no Python.',
+    intro: 'Flash the LiteVNA 64 from the browser.',
     unsupported: 'This browser has no Web Serial. Use Chrome, Edge or Opera on a computer.',
     h_steps: 'Before you start', s1: 'Plug the device into this computer with a data cable.',
     s2: 'Enter update mode: power it off, hold the jog, power it on, release.',
@@ -97,7 +98,7 @@ const TXT = {
     h_fw: 'Firmware', k_file: 'File', k_size: 'Size', other: 'Use another file…', bundled: 'Use the bundled firmware',
     own: 'This file is not from this project. I know it replaces the firmware and I flash it at my own risk.',
     connect: 'Connect', flash: 'Flash',
-    foot: 'The bootloader is never written. If something goes wrong, enter update mode again and retry. The update mode cannot read the old firmware back, so no backup is possible from here. To return to Zeenko\u2019s firmware, run "config erase" in this firmware\u2019s console first, then flash their file with "Use another file". No warranty.',
+    foot: 'The bootloader is never written. If flashing fails, enter update mode again and retry. A backup of the old firmware is not possible. Before you go back to Zeenko\u2019s firmware, run "config erase" in the console. No warranty.',
     idle: 'Not connected.', checking: 'Checking the device…', ready: 'Update mode found. Ready to flash.',
     notboot: 'The device is not in update mode. Power it off, hold the jog, power it on, release. Then press "Connect" again.',
     nores: 'The device did not answer. Check the cable and the update mode, then try again.',
@@ -106,7 +107,7 @@ const TXT = {
     port: 'Serial port opened.', sn: 'Chip serial: ', wrote: 'Wrote bytes: ',
   },
   uk: {
-    intro: 'Прошивка LiteVNA 64 з браузера. Без драйверів і Python.',
+    intro: 'Прошивка LiteVNA 64 з браузера.',
     unsupported: 'Цей браузер не має Web Serial. Користуйся Chrome, Edge або Opera на комп’ютері.',
     h_steps: 'Перед початком', s1: 'Підключи прилад до комп’ютера кабелем для даних.',
     s2: 'Режим оновлення: вимкни прилад, затисни джойстик, увімкни, відпусти.',
@@ -114,7 +115,7 @@ const TXT = {
     h_fw: 'Прошивка', k_file: 'Файл', k_size: 'Розмір', other: 'Інший файл…', bundled: 'Вбудована прошивка',
     own: 'Цей файл не з цього проєкту. Я знаю, що він замінює прошивку, і прошиваю на свій ризик.',
     connect: 'Підключити', flash: 'Прошити',
-    foot: 'Завантажувач не перезаписується. Якщо щось пішло не так, увійди в режим оновлення знову й повтори. Режим оновлення не вміє читати стару прошивку назад, тому бекап звідси неможливий. Щоб повернути прошивку Zeenko, спочатку виконай "config erase" у консолі цієї прошивки, потім проший їхній файл через "Інший файл". Без гарантій.',
+    foot: 'Завантажувач не перезаписується. Якщо прошивка не вдалась, увійди в режим оновлення й повтори. Бекап старої прошивки неможливий. Перед поверненням на прошивку Zeenko виконай "config erase" у консолі. Без гарантій.',
     idle: 'Не підключено.', checking: 'Перевіряю прилад…', ready: 'Режим оновлення є. Готово до прошивки.',
     notboot: 'Прилад не в режимі оновлення. Вимкни, затисни джойстик, увімкни, відпусти. Потім натисни «Підключити» ще раз.',
     nores: 'Прилад не відповів. Перевір кабель і режим оновлення та спробуй ще раз.',
@@ -187,13 +188,19 @@ $('connect').addEventListener('click', async () => {
     if (!p) { setState('nores', 'err'); await disconnect(); }
     else if (!p.bootloader) { setState('notboot', 'warn'); await disconnect(); }
     else {
-      const sn = await serialNumber(link); if (sn) log(t('sn') + sn);
+      const sn = await serialNumber(link); if (sn && !/^[0-]+$/.test(sn)) log(t('sn') + sn);   /* the bootloader may report zeros */
       ready = true; setState('ready', 'ok');
     }
   } catch (e) { setState('failed', 'err', e.message); await disconnect(); }
   busy = false; update();
 });
-if (navigator.serial) navigator.serial.addEventListener('disconnect', () => { if (!busy) { disconnect(); setState('idle'); } });
+// the device unplugged or restarted: forget the port, but keep a final message ("Done", an error) on the screen
+if (navigator.serial) navigator.serial.addEventListener('disconnect', () => {
+  if (busy) return;
+  const wasReady = stateKey === 'ready';
+  disconnect();
+  if (wasReady) setState('idle');
+});
 
 // ---- flash
 $('flash').addEventListener('click', async () => {
