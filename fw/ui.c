@@ -710,7 +710,7 @@ static int item_label(int a, char *b)
     case A_CRESETALL: put_s(p, confirming(a) ? "SURE?" : "RESET ALL"); return CK_NONE;
     case A_CAPPLY: put_s(p, "APPLY"); return cal_on && cal_valid() ? CK_ON : CK_OFF;
     case A_CENH: put_s(p, "ENH RESP"); return cal_enhanced ? CK_ON : CK_OFF;
-    case A_DIPSTICK: put_s(p, "FPV"); return CK_NONE;
+    case A_DIPSTICK: put_s(p, "MAFIA"); return CK_NONE;
     case A_TOUCHCAL: put_s(p, "TOUCH CAL"); return CK_NONE;
     case A_TOUCHTEST: put_s(p, "TOUCH TEST"); return CK_NONE;
     case A_SAVECFG: put_s(p, "SAVE CONFIG"); return CK_NONE;

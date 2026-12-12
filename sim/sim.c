@@ -40,7 +40,8 @@ static void check_swr(void){ cpx g[6]; assert(!cal_terms_get(50,g)); }
 static void menu(int i){ tap_p(160,22+i*62+30); }                        /* settings, calibration done, save? */
 static void mm(int i){ tap_p(160, i ? 22+46+i*62+30 : 22+54); }             /* main menu: a taller first row */
 static void wizard(void){ part=0; jog(1,1); part=1; jog(1,1); part=2; jog(1,1); assert(cal_on); }
-int usb, saved;
+#include "slotpick.h"
+int usb, saved; int nslots(void);
 /* our settings sector: { en, trim, 3 x (lo, hi) } */
 static unsigned short keep[7]={0x0100,1234,1300,0,0,0,0}; static int kept;     /* trim on, one custom range */
 int dt_store_load(void*p,int n){assert(n==sizeof keep); memcpy(p,keep,n); return 0;}
@@ -61,12 +62,43 @@ int main(void){
   jog(-1,1); mm(4); shot("settings.ppm"); usb=1; dt_poll(); shot("usb.ppm");
   menu(3); shot("about.ppm"); jog(1,0); jog(1,1); tap_p(40,470); shot("back.ppm");   /* About and back */
   int n=kept; assert(keep[1]==1234);
-  menu(0); assert(kept==n+1 && (keep[0]&0x0FFF)==0x0101);         /* language saved, trim read back and kept */
+  menu(0); assert(kept==n+1 && (keep[0]&0x0FFF)==0x0301);         /* language saved, trim read back and kept; bit 1: the 7-slot layout */
   assert(keep[1]==1234 && keep[2]==1300);                         /* custom range survives load and calibration */
-  menu(0); menu(1); assert(kept==n+3 && (keep[0]&0x0FFF)==0);     /* trim saved */
+  menu(0); menu(1); assert(kept==n+3 && (keep[0]&0x0FFF)==0x0200);     /* trim saved */
   menu(2); assert(kept==n+3); jog(-1,1);
   mm(1); shot("ranges.ppm");
   tap_p(160,22+2*38+19); assert((keep[0]>>12)==3);                              /* the chosen range is saved */
+  /* every range keeps its own calibration in its own slot; opening a range brings it back */
+  { int base = nslots(); uint64_t cs, ce; int cn;
+    jog(1,1); wizard(); menu(1); menu(1);                        /* calibrate this range, save */
+    assert(nslots() == base + 1 && !cal_range(&cs, &ce, &cn));
+    uint64_t s1 = cs, e1 = ce;
+    menu(0); sweep(); jog(1,0); sweep();                         /* continue, next range */
+    jog(1,1); wizard(); menu(1); menu(1);                        /* calibrate it, save: its own slot */
+    assert(nslots() == base + 2 && !cal_range(&cs, &ce, &cn));
+    uint64_t s2 = cs, e2 = ce; assert(s2 != s1 || e2 != e1);
+    menu(0); sweep(); jog(-1,0); sweep();                        /* back: recalled from its slot */
+    assert(!cal_range(&cs, &ce, &cn) && cs == s1 && ce == e1 && sweep_cfg.start == s1);
+    shot("recalled.ppm");
+    jog(1,0); sweep();
+    assert(!cal_range(&cs, &ce, &cn) && cs == s2 && ce == e2);
+    jog(1,1); wizard(); menu(1); menu(1); assert(nslots() == base + 2);   /* again: the same slot, not a third */
+    /* the 5.8 GHz channel table is calibrated on 4.90-6.30 GHz: one slot, and the table is covered by it */
+    menu(0); sweep(); jog(-1,1); mm(2); sweep();
+    jog(1,1); wizard(); menu(1); menu(1);
+    assert(nslots() == base + 3 && !cal_range(&cs, &ce, &cn) && cs == 4900000000ull && ce == 6300000000ull && cn == 201);
+    menu(0); sweep(); assert(sweep_cfg.start == 4950000000ull && cal_on); check_swr();
+  }
+  /* which slot a save takes */
+  { slot_cand_t c[7]; for (int i = 0; i < 7; i++) c[i] = (slot_cand_t){ 0, 0, 0 };
+    assert(slot_pick(c, 7) == 0);
+    c[0].ok = 1; c[0].seq = 5; assert(slot_pick(c, 7) == 1);
+    c[3].ok = 1; c[3].same = 1; assert(slot_pick(c, 7) == 3);
+    for (int i = 0; i < 7; i++) { c[i].ok = 1; c[i].same = 0; c[i].seq = 10 + i; }
+    c[4].seq = 2; assert(slot_pick(c, 7) == 4);
+    c[5].seq = 2; assert(slot_pick(c, 7) == 4);
+    c[2].seq = 0; assert(slot_pick(c, 7) == 2);
+    c[6].same = 1; assert(slot_pick(c, 7) == 6); }
   puts("ALL PASSED"); return 0; }
 float __ieee754_log10f(float x){return (float)log10((double)x);}
 float __ieee754_atan2f(float y,float x){return (float)atan2((double)y,(double)x);}
@@ -76,4 +108,25 @@ volatile uint32_t ms_ticks;
 
 extern int usb, saved;
 int usb_linked(void){return usb;}
-int store_save(int n){assert(n==0 && sweep_cfg.points>0); saved++; return 0;}
+
+/* flash slots 0-6 in memory: what store.c keeps, enough to test how the screens use them */
+static struct { int ok; sweep_cfg_t cfg; uint8_t have; uint32_t seq; cpx a[3][POINTS_MAX], b[3][POINTS_MAX]; } slot[7];
+static uint32_t slot_seq_n;
+int store_slot_info(int n, uint64_t *s, uint64_t *e, int *p, uint8_t *h, uint32_t *q)
+{ if (n < 0 || n > 6 || !slot[n].ok) return -1;
+  *s = slot[n].cfg.start; *e = slot[n].cfg.stop; *p = slot[n].cfg.points; *h = slot[n].have; *q = slot[n].seq; return 0; }
+int store_save_cal(void)
+{ slot_cand_t c[7];
+  for (int n = 0; n < 7; n++) { uint64_t s, e; int p; uint8_t h; uint32_t q;
+    c[n].ok = (uint8_t)slot[n].ok; c[n].seq = slot[n].seq; c[n].same = 0;
+    if (!store_slot_info(n, &s, &e, &p, &h, &q)) c[n].same = s == sweep_cfg.start && e == sweep_cfg.stop && p == sweep_cfg.points && (h & 7) == 7; }
+  int n = slot_pick(c, 7);
+  slot[n].ok = 1; slot[n].cfg = sweep_cfg; slot[n].have = 7; slot[n].seq = ++slot_seq_n;
+  for (int k = 0; k < 3; k++) for (int i = 0; i < sweep_cfg.points; i++) assert(!cal_std_get(k, i, &slot[n].a[k][i], &slot[n].b[k][i]));
+  saved++; return n; }
+int store_recall(int n)
+{ if (n < 0 || n > 6 || !slot[n].ok) return -1;
+  sweep_cfg = slot[n].cfg; cal_reset();
+  for (int k = 0; k < 3; k++) for (int i = 0; i < sweep_cfg.points; i++) cal_std_put(k, i, slot[n].a[k][i], slot[n].b[k][i]);
+  assert(!cal_solve1()); return 0; }
+int nslots(void) { int c = 0; for (int n = 0; n < 7; n++) c += slot[n].ok; return c; }

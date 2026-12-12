@@ -23,6 +23,9 @@ int  sd_dump_fw(char *name);
 int  store_valid(int n);
 int  store_save(int n);
 int  store_recall(int n);
+void store_scan(void);                       /* look at the slots again (power-on, after a write) */
+int  store_save_cal(void);                   /* calibration of the current sweep: its own slot, else a free one, else the oldest; slot or < 0 */
+int  store_slot_info(int n, uint64_t *start, uint64_t *stop, int *points, uint8_t *have, uint32_t *seq);
 int  config_save(void);
 int  store_erase_all(void);
 void store_boot(void);

@@ -238,7 +238,20 @@ void tsc_temps(uint32_t *t0, uint32_t *t1)
     for (int k = 0; k < 16; k++) { a += tsc_read(0x84); b += tsc_read(0xF4); }
     *t0 = a; *t1 = b;
 }
-uint16_t vbat_counts(void) { uint32_t s = 0; for (int i = 0; i < 4; i++) s += tsc_read(0xA4); return s / 4; }
+/* Battery: ONE conversion per call, never closer than 3 ms to the previous one, command 0xA5.
+ * Measured on a unit (2026-12-12, 32 conversions each, 3 ms apart): 0xA5 read 1341 (min 1340, max 1344);
+ * the old 0xA4 (power-down between conversions) read 1346 with spikes up to 1385. Conversions back to back
+ * read lower each time: 1345, 1334, 1325, 1316, ... 1284 (0xA4) and 1432 -> 1428 (0xA7), so averaging four
+ * back-to-back conversions, and reading nine such averages in a row, made the result depend on how long
+ * ago the battery was last read. The old code did exactly that. */
+uint16_t vbat_counts(void)
+{
+    static uint32_t last_ms;
+    while ((uint32_t)(ms_ticks - last_ms) < 4) service();      /* 4 ticks: at least 3 ms */
+    uint16_t v = tsc_read(0xA5);
+    last_ms = ms_ticks;
+    return v;
+}
 /* VBAT input divides by 4, single-ended against the supply. Scale set so
  * that 1299 counts reads 4.07 V, as stock reported in the same state (NOTES.md). */
 int16_t vbat_offset_mv;                              /* EXPERT > VBAT OFFSET */
