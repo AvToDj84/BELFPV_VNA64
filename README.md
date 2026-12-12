@@ -8,11 +8,11 @@ Firmware for the **LiteVNA 64** made for quick FPV antenna checks. English by de
 
 | Antenna check | Channel table | Ranges and their slots |
 |---|---|---|
-| ![Antenna check](docs/screens/check.png) | ![Channel table](docs/screens/channels.png) | ![Ranges](docs/screens/ranges.png) |
+| ![Antenna check](web/screens/check.png) | ![Channel table](web/screens/channels.png) | ![Ranges](web/screens/ranges.png) |
 
 | Main menu | Calibration | About |
 |---|---|---|
-| ![Main menu](docs/screens/menu.png) | ![Calibration](docs/screens/calibrate.png) | ![About](docs/screens/about.png) |
+| ![Main menu](web/screens/menu.png) | ![Calibration](web/screens/calibrate.png) | ![About](web/screens/about.png) |
 
 *Screenshots from the simulator, the antenna data is artificial.*
 
@@ -20,9 +20,9 @@ Firmware for the **LiteVNA 64** made for quick FPV antenna checks. English by de
 
 - **Antenna check:** best frequency, SWR, where the antenna works, a graph.
 - **Channels:** the 5.8 GHz table (A, B, E, F, R, L, X) and a 1.2 GHz set, coloured by SWR.
-- **Port 1 calibration** (OPEN, SHORT, LOAD) with on-screen guidance. Every range has its own calibration: All frequencies, 50-1000 MHz, 1-2 GHz, 2-4 GHz, 4.90-6.30 GHz and two custom ranges. Each range has its own flash slot, the number shown in front of it in the Ranges list (0 All frequencies, 1 50-1000 MHz, 2 1-2 GHz, 3 2-4 GHz, 4 4.90-6.30 GHz, 5 and 6 the custom ranges). These are the same slots 0-6 as SAVE and RECALL on the VNA screen, so you can RECALL a range's calibration there too. The calibration comes back by itself when you pick the range. The channel tables are calibrated on the range that contains them (slots 4 and 2). Calibrating a range again replaces its slot.
+- **Port 1 calibration** (OPEN, SHORT, LOAD) with on-screen guidance. Every range has its own calibration: All frequencies, 50-1000 MHz, 1-2 GHz, 2-4 GHz, 4.90-6.30 GHz and two custom ranges. Each range has its own flash slot, the number shown in front of it in the Ranges list (0 All frequencies, 1 50-1000 MHz, 2 1-2 GHz, 3 2-4 GHz, 4 4.90-6.30 GHz, 5 and 6 the custom ranges). These are the same slots 0-6 as SAVE and RECALL in AetherVNA, so you can RECALL a range's calibration there too. The calibration comes back by itself when you pick the range. The channel tables are calibrated on the range that contains them (slots 4 and 2). Calibrating a range again replaces its slot.
 - Two custom ranges, the language and the chosen range are kept over power off.
-- The ordinary VNA screen is still there (the "VNA screen" item).
+- The "AetherVNA" item in the main menu switches to the AetherVNA interface; the "MafiaVNA" item there switches back.
 
 ## Warning
 
@@ -66,8 +66,8 @@ Screen simulator: `cd sim && ./run.sh` (Linux, `gcc -m32`).
 
 - **Перевірка антени:** найкраща частота, КСХ, де антена працює, графік.
 - **Канали:** таблиця 5.8 ГГц (A, B, E, F, R, L, X) і набір 1.2 ГГц, колір за КСХ.
-- **Калібрування порту 1** (OPEN, SHORT, LOAD) з підказками. Для кожного діапазону своє калібрування: «Усі частоти», 50-1000 МГц, 1-2 ГГц, 2-4 ГГц, 4.90-6.30 ГГц і два власні. Кожен діапазон має свій слот приладу: це номер перед ним у списку «Діапазони» (0-6). Це ті самі слоти, що SAVE/RECALL на екрані VNA, тож калібрування діапазону можна викликати і там. Калібрування підтягується саме, коли обираєш діапазон. Повторне калібрування діапазону замінює його слот.
-- Звичайний екран VNA залишається.
+- **Калібрування порту 1** (OPEN, SHORT, LOAD) з підказками. Для кожного діапазону своє калібрування: «Усі частоти», 50-1000 МГц, 1-2 ГГц, 2-4 ГГц, 4.90-6.30 ГГц і два власні. Кожен діапазон має свій слот приладу: це номер перед ним у списку «Діапазони» (0-6). Це ті самі слоти, що SAVE/RECALL в AetherVNA, тож калібрування діапазону можна викликати і там. Калібрування підтягується саме, коли обираєш діапазон. Повторне калібрування діапазону замінює його слот.
+- Пункт «AetherVNA» в головному меню перемикає на інтерфейс AetherVNA, а пункт «MafiaVNA» в ньому повертає назад.
 
 **Без жодних гарантій, прошиваєш на свій ризик.** Тільки LiteVNA 64 (Zeenko ZN-406). Перевірено на одному приладі: HW version 64-0.3.2; інші прилади та версії не перевірені. Збереження пише у флеш і може стерти калібрування штатної прошивки; перед поверненням на неї виконай `config erase`. Збірка: `make -C fw`. Прошивка: режим оновлення (вимкни, затисни джойстик, увімкни, відпусти) і `bootload_firmware.py`, як вище.
 

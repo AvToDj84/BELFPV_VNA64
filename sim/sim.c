@@ -54,7 +54,7 @@ int main(void){
   menu(1); menu(1); assert(saved==1); shot("saved.ppm");
   menu(0); sweep(); shot("all.ppm"); assert(sweep_cfg.points==401);
   jog(-1,1); mm(0); shot("fresh.ppm");                          /* same range again: "sweeping", not the old data */
-  sweep(); tap_p(100,162); sweep(); shot("zoom.ppm"); jog(-1,1); sweep();
+  sweep(); { uint64_t s0=sweep_cfg.start, e0=sweep_cfg.stop; tap_p(100,162); assert(sweep_cfg.start==s0 && sweep_cfg.stop==e0); }   /* a tap on a "works here" row changes nothing */
   jog(-1,1); mm(2); sweep(); shot("chan_uncal.ppm"); jog(1,1); shot("wiz.ppm"); jog(-1,1); sweep();           /* coarse cal must not be reused */
   jog(1,1); wizard(); menu(0); sweep(); shot("chan.ppm");
   jog(-1,1); shot("menu.ppm"); mm(1); shot("rcal.ppm"); jog(-1,1); mm(2); sweep();

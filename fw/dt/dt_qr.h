@@ -1,4 +1,4 @@
-// The QR code of the repository, shown on the About screen
+// The QR code of the project page, shown on the About screen
 // GPL v3 or later, same as NanoVNA-D.
 #pragma once
 #include <stdint.h>
@@ -9,4 +9,4 @@ typedef struct {
   uint8_t stride;        // bytes per row
 } dt_qr_t;
 
-extern const dt_qr_t dt_qr_repo;     // https://github.com/BUSHA/MafiaVNA64
+extern const dt_qr_t dt_qr_site;     // https://busha.github.io/MafiaVNA64/

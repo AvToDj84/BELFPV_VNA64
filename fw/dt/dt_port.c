@@ -28,15 +28,14 @@ typedef struct { uint16_t lo, hi; } mhz_t;
 /* One calibration per range, kept in the flash slot with the range's number (0-6, shown in front of it in the list):
  * All + 4 ranges + 2 custom = 7 slots.
  * Each range is at most 1400 MHz wide (2800 with 401 points) so its grid step stays within 7 MHz, and the
- * channel tables (5.8 GHz, 1.2 GHz) and every zoom sit inside one of them and are calibrated on it. */
+ * channel tables (5.8 GHz, 1.2 GHz) sit inside one of them and are calibrated on it. */
 static const mhz_t preset[] = { { 0, 6300 }, { 50, 1000 }, { 1000, 2000 }, { 2000, 4000 }, { 4900, 6300 } };
 #define NPRE ((int)(sizeof preset / sizeof preset[0]))
 #define NCUST 2
 #define NKEEP 3                              /* custom ranges in the settings sector: its layout never changes */
 #define NR (NPRE + NCUST)
-#define R_ZOOM NR                            /* a closer look at one result */
-static mhz_t custom[NCUST], zoom, edit;
-static uint8_t range_i, zoom_from, edit_i, edit_field, chan_i, edit_key, edit_fresh, edit_bad;
+static mhz_t custom[NCUST], edit;
+static uint8_t range_i, edit_i, edit_field, chan_i, edit_key, edit_fresh, edit_bad;
 
 /* video channels, MHz: the common 5.8 GHz table and the usual 1.2 GHz set */
 #define NB58 7
@@ -95,7 +94,7 @@ static int slot_for(uint64_t lo, uint64_t hi, int own);
 static void ensure_cal(uint64_t lo, uint64_t hi, int n, int own);
 static char *add(char *p, const char *s) { while (*s) *p++ = *s++; *p = 0; return p; }
 
-static mhz_t range_of(int i) { return i < NPRE ? preset[i] : i < NR ? custom[i - NPRE] : zoom; }
+static mhz_t range_of(int i) { return i < NPRE ? preset[i] : custom[i - NPRE]; }
 static const char *range_name(int i)
 {
     mhz_t r = range_of(i); char *p = name_buf[i];
@@ -129,8 +128,8 @@ static void set_sweep(uint64_t lo, uint64_t hi, int n)
     vna_restart();
     have = 0; seen = sweep_count;
 }
-/* the range a view works on: a channel table sits inside a preset, a zoom inside the range it came from */
-static int range_target(int v) { return v == V_CHAN ? chan_pre[chan_i] : range_i == R_ZOOM ? zoom_from : range_i; }
+/* the range a view works on: a channel table sits inside a preset */
+static int range_target(int v) { return v == V_CHAN ? chan_pre[chan_i] : range_i; }
 static void go(int v)
 {
     uint64_t lo, hi; int n;
@@ -150,7 +149,7 @@ typedef struct { uint8_t en, opt; mhz_t custom[NKEEP]; } keep_t;
 static uint8_t keep_failed, kept_range;      /* kept_range: range + 1 */
 static void keep_save(void)
 {
-    kept_range = (uint8_t)((range_i == R_ZOOM ? zoom_from : range_i) + 1);
+    kept_range = (uint8_t)(range_i + 1);
     keep_t k = { (uint8_t)dt_en, (uint8_t)(2 | kept_range << 4), { custom[0], custom[1], { 0, 0 } } };
     keep_failed = dt_store_save(&k, sizeof k) != 0;
 }
@@ -341,11 +340,11 @@ static void model(dt_model_t *M)
     case V_MENU:
         M->title = TR("ГОЛОВНЕ МЕНЮ", "MAIN MENU");
         it[0].label = TR("Перевірка антени", "Antenna Check");
-        it[1].label = TR("Діапазон", "Range");                  it[1].value = range_name(range_i < NR ? range_i : zoom_from);
+        it[1].label = TR("Діапазон", "Range");                  it[1].value = range_name(range_i);
         it[2].label = TR("Таблиця каналів", "Channel table");                 it[2].value = chan_name();
         it[3].label = TR("Калібрування", "Calibrate");          it[3].value = M->cal ? TR("готово", "done") : TR("потрібно", "needed");
         it[4].label = TR("Налаштування", "Settings");
-        it[5].label = TR("Екран VNA", "VNA screen");
+        it[5].label = "AetherVNA";
         M->n_items = 6; M->head = DT_HEAD_H;
         break;
     case V_RANGES:
@@ -398,16 +397,15 @@ static void model(dt_model_t *M)
         it[0].label = TR("Ні", "No");
         it[1].label = TR("Так, зберегти", "Yes, save");
         M->n_items = 2;
-        M->note = TR("Пише в слот приладу з номером цього діапазону (як у списку). Це той самий слот, що RECALL на екрані VNA. Калібрування цього діапазону замінюється, інші лишаються.",
-                     "Writes to the flash slot with this range's number (as in the list). It is the same slot as RECALL on the VNA screen. This range's calibration is replaced, the others stay.");
+        M->note = TR("Пише в слот приладу з номером цього діапазону (як у списку). Це той самий слот, що RECALL в AetherVNA. Калібрування цього діапазону замінюється, інші лишаються.",
+                     "Writes to the flash slot with this range's number (as in the list). It is the same slot as RECALL in AetherVNA. This range's calibration is replaced, the others stay.");
         break;
     default: {                               /* the live screens: no list, only status bar and keys */
         int n = 0;
         M->screen = DT_SCR_LIST;
         M->title = view == V_CHAN ? TR("ТАБЛИЦЯ КАНАЛІВ", "CHANNEL TABLE") : TR("АНТЕНА", "ANTENNA");
         M->band = view == V_CHAN ? chan_name() : range_name(range_i);
-        if (view == V_CHECK && range_i == R_ZOOM) k[n++] = back;
-        else { k[n++] = DT_KEY_DOWN; k[n++] = DT_KEY_UP; }
+        k[n++] = DT_KEY_DOWN; k[n++] = DT_KEY_UP;
         if (view == V_CHECK && range_i >= NPRE && range_i < NR) k[n++] = TR("ЗМІНИТИ", "EDIT");
         k[n++] = cal; k[n++] = menu;
         break; }
@@ -517,7 +515,7 @@ static void draw_check(void)
     find(&R);
     if (isinf(R.swr)) { message(TR("Антени не видно", "No antenna"), TR("КСХ дуже високий. Перевірте роз'єм і діапазон.", "SWR is very high. Check connector, range.")); return; }
     hero(&R);
-    dt_text(14, 131, &dt_font_small, C->muted, DT_LEFT, R.n ? TR("ДЕ ПРАЦЮЄ (КСХ до 2). Торкніться:", "WORKS (SWR to 2). Tap one:") : TR("НІДЕ НЕМАЄ КСХ до 2", "NOWHERE UNDER SWR 2"));
+    dt_text(14, 131, &dt_font_small, C->muted, DT_LEFT, R.n ? TR("ДЕ ПРАЦЮЄ (КСХ до 2)", "WORKS (SWR up to 2)") : TR("НІДЕ НЕМАЄ КСХ до 2", "NOWHERE UNDER SWR 2"));
     int y = ROW_Y;
     for (int i = 0; i < R.n; i++, y += ROW_H) {
         dt_rect(0, y, 6, ROW_H - 2, swr_color(R.r[i].swr));
@@ -607,16 +605,16 @@ static void draw_about(void)
     add(add(b, TR("Версія: ", "Version: ")), GIT_VERSION); txt(14, 88, &dt_font_body, C->muted, DT_LEFT, b);
     add(add(b, TR("Зібрано: ", "Built: ")), __DATE__); txt(14, 108, &dt_font_body, C->muted, DT_LEFT, b);
     dt_hline(14, 138, DT_W - 28, 1, C->rule);
-    dt_text(14, 150, &dt_font_small, C->muted, DT_LEFT, TR("КОД", "SOURCE CODE"));
-    dt_text(14, 168, &dt_font_body, C->text, DT_LEFT, "github.com/BUSHA/MafiaVNA64");
+    dt_text(14, 150, &dt_font_small, C->muted, DT_LEFT, TR("САЙТ", "WEBSITE"));
+    dt_text(14, 168, &dt_font_body, C->text, DT_LEFT, "busha.github.io/MafiaVNA64");
     dt_text(14, 204, &dt_font_small, C->muted, DT_LEFT, TR("НА ОСНОВІ", "BASED ON"));
     dt_text(14, 222, &dt_font_body, C->text, DT_LEFT, "AetherVNA " MDOT " AetherSDR");
     dt_text(14, 244, &dt_font_body, C->text, DT_LEFT, "DipStick " MDOT " HamRadioDude");
     dt_text(14, 280, &dt_font_small, C->muted, DT_LEFT, TR("ЛІЦЕНЗІЯ", "LICENSE"));
     dt_text(14, 298, &dt_font_body, C->text, DT_LEFT, TR("GNU GPL 3.0 або новіша", "GNU GPL 3.0 or later"));
     dt_text(14, 320, &dt_font_body, C->para, DT_LEFT, TR("Без жодних гарантій.", "No warranty."));
-    {                                        /* the repository's QR code: a white tile with a 2-module margin */
-        const dt_qr_t *q = &dt_qr_repo; int s = 3, side = (q->n + 4) * s, x = (DT_W - side) / 2, y = DT_KEYS_Y - 4 - side;
+    {                                        /* the QR code of the project page: a white tile with a 2-module margin */
+        const dt_qr_t *q = &dt_qr_site; int s = 3, side = (q->n + 4) * s, x = (DT_W - side) / 2, y = DT_KEYS_Y - 4 - side;
         dt_rect(x, y, side, side, DT_RGB(255, 255, 255));
         dt_bits(x + 2 * s, y + 2 * s, q->bits, q->n, q->stride, s, DT_RGB(0, 0, 0));
     }
@@ -776,25 +774,6 @@ static void next_range(int d)                /* skips the custom ones not set */
     do i = (i + d + NR) % NR; while (i >= NPRE && !custom[i - NPRE].hi);
     range_i = (uint8_t)i; keep_save(); go(V_CHECK);
 }
-static void zoom_out(void) { range_i = zoom_from; go(V_CHECK); }
-/* a closer look at result i: it and a margin, inside the range it came from */
-static void zoom_in(int i)
-{
-    res_t R;
-    if (!have || !cal_ok()) return;
-    find(&R);
-    if (i < 0 || i >= R.n) return;
-    int lo = (int)(R.r[i].lo / MHZ), hi = (int)(R.r[i].hi / MHZ), w = hi - lo > 100 ? hi - lo : 100;
-    mhz_t in = range_of(range_i);
-    lo -= w; hi += w;
-    int min = in.lo ? in.lo : 1;
-    if (lo < min) lo = min;
-    if (hi > in.hi) hi = in.hi;
-    if (range_i != R_ZOOM) zoom_from = range_i;
-    zoom.lo = (uint16_t)lo; zoom.hi = (uint16_t)hi; range_i = R_ZOOM;
-    go(V_CHECK);
-}
-
 /* ---------- input ---------- */
 static int items(void) { return view == V_MENU ? 6 : view == V_RANGES ? NR : view == V_SET ? 3 : view == V_CALDONE ? 3 : view == V_SAVEASK ? 2 : 0; }
 /* the calibration and its sweep go to the slot with the range's number (the same slots 0-6 as SAVE and RECALL on the VNA
@@ -813,7 +792,7 @@ static void open_item(void)
     switch (view) {
     case V_MENU:
         if (sel == 0) go(V_CHECK);
-        else if (sel == 1) { if (range_i == R_ZOOM) range_i = zoom_from; go(V_RANGES); sel = range_i; }
+        else if (sel == 1) { go(V_RANGES); sel = range_i; }
         else if (sel == 2) go(V_CHAN);
         else if (sel == 3) cal_pick();
         else if (sel == 4) go(V_SET);
@@ -846,9 +825,9 @@ void dt_jog(int dir, int held)
         else if (dir > 0) edit_press(edit_key);
         else go(V_MENU);
     } else if (view == V_CHECK || view == V_CHAN) {
-        if (held) { if (dir > 0) cal_pick(); else if (view == V_CHECK && range_i == R_ZOOM) zoom_out(); else go(V_MENU); }
+        if (held) { if (dir > 0) cal_pick(); else go(V_MENU); }
         else if (view == V_CHAN) { chan_i ^= 1; go(V_CHAN); }
-        else if (range_i != R_ZOOM) next_range(dir);
+        else next_range(dir);
     } else if (view == V_ABOUT) {             /* hold left: the menu */
         if (held && dir < 0) go(V_MENU);
     } else if (!held) { sel = (uint8_t)((sel + dir + items()) % items()); dirty = 1; }
@@ -875,7 +854,6 @@ static void key_press(int k)
         if (k < 2) { chan_i ^= 1; go(V_CHAN); } else if (k == 2) cal_pick(); else go(V_MENU);
         return;
     case V_CHECK:
-        if (range_i == R_ZOOM) { if (k == 0) zoom_out(); else if (k == 1) cal_pick(); else go(V_MENU); return; }
         if (k < 2) { next_range(k ? 1 : -1); return; }
         if (range_i >= NPRE) { if (k == 2) { edit_open(range_i - NPRE); return; } k--; }
         if (k == 2) cal_pick(); else go(V_MENU);
@@ -892,8 +870,7 @@ void dt_tap(int lx, int ly)
         if (k >= 0) key_press(k);
         return;
     }
-    if (view == V_CAL) return;
-    if (view == V_CHECK) { if (y >= ROW_Y) zoom_in((y - ROW_Y) / ROW_H); return; }
+    if (view == V_CAL || view == V_CHECK) return;
     if (view == V_EDIT) {
         if (y >= FIELD_Y && y < FIELD_Y + 2 * FIELD_H) edit_select((y - FIELD_Y) / FIELD_H);
         else if (y >= PAD_Y && y < PAD_Y + 4 * PAD_H && x >= PAD_X && x < PAD_X + 3 * PAD_W) {
