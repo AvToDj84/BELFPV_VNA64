@@ -52,6 +52,10 @@ jobs:
         run: |
           flags=""
           case "$GITHUB_REF_NAME" in *-*) flags="--prerelease";; esac
-          gh release create "$GITHUB_REF_NAME" $flags --verify-tag --generate-notes \
+          # The notes: docs/release-notes/<tag>.md when it exists,
+          # else the notes GitHub generates (empty here: there are no pull requests).
+          notes="docs/release-notes/${GITHUB_REF_NAME}.md"
+          if [ -f "$notes" ]; then n="--notes-file $notes"; else n="--generate-notes"; fi
+          gh release create "$GITHUB_REF_NAME" $flags --verify-tag $n \
             --title "MafiaVNA64 ${GITHUB_REF_NAME}" \
             "mafiavna64-${GITHUB_REF_NAME}.bin" "mafiavna64-${GITHUB_REF_NAME}.bin.sha256"
