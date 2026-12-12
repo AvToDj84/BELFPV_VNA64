@@ -67,6 +67,7 @@
   .features li { background:var(--card); border:1px solid var(--line); border-radius:var(--r); padding:14px 16px; }
   .features b { display:block; margin-bottom:4px; color:var(--accent); }
   .features span { color:var(--muted); font-size:.92rem; }
+  .why { margin:10px 0 0; color:var(--accent); font-size:.92rem; }
   .note { margin:0 0 14px; color:var(--muted); font-size:.9rem; }
   .warnlist { margin:0; padding-left:1.1rem; color:var(--muted); font-size:.92rem; }
   .warnlist li { margin:4px 0; }
@@ -91,7 +92,7 @@
     <p class="lead" data-t="intro"></p>
     <p class="tested" data-t="tested"></p>
     <div class="row">
-      <a class="btn primary" href="#flash" data-t="b_flash"></a>
+      <a class="btn primary" href="#flasher" data-t="b_flash"></a>
       <a class="btn" href="https://github.com/BUSHA/MafiaVNA64/releases" target="_blank" rel="noopener" data-t="b_rel"></a>
       <a class="btn" href="https://github.com/BUSHA/MafiaVNA64" target="_blank" rel="noopener" data-t="b_src"></a>
     </div>
@@ -128,7 +129,7 @@
     </div>
   </section>
 
-  <section class="block" id="flash">
+  <section class="block" id="flasher">
     <h2 data-t="h_flashsec"></h2>
     <div id="unsupported" class="card hide"><p class="err" style="margin:0" data-t="unsupported"></p></div>
 
@@ -159,6 +160,7 @@
         <button type="button" id="flash" disabled data-t="flash"></button>
       </div>
       <p id="state" role="status"></p>
+      <p id="why" class="why hide" role="status"></p>
       <progress id="bar" class="hide" max="100" value="0"></progress>
       <pre id="log" aria-live="polite"></pre>
     </div>
@@ -218,6 +220,7 @@ const TXT = {
     idle: 'Not connected.', checking: 'Checking the device…', ready: 'Update mode found. Ready to flash.',
     notboot: 'The device is not in update mode. Power it off, hold the jog, power it on, release. Then press "Connect" again.',
     nores: 'The device did not answer. Check the cable and the update mode, then try again.',
+    why_nofw: 'The firmware did not load, so Flash is off. Reload the page or choose a file.', why_own: 'Flash is off until you tick the box above for your own file.',
     flashing: 'Flashing. Do not unplug the device.', done: 'Done. The device restarts into the new firmware.',
     failed: 'Failed: ', nofw: 'The bundled firmware could not be loaded. Choose a file.', cancelled: 'No device chosen.',
     port: 'Serial port opened.', sn: 'Chip serial: ', wrote: 'Wrote bytes: ',
@@ -267,6 +270,7 @@ const TXT = {
     idle: 'Не підключено.', checking: 'Перевіряю прилад…', ready: 'Режим оновлення є. Готово до прошивки.',
     notboot: 'Прилад не в режимі оновлення. Вимкни, затисни джойстик, увімкни, відпусти. Потім натисни «Підключити» ще раз.',
     nores: 'Прилад не відповів. Перевір кабель і режим оновлення та спробуй ще раз.',
+    why_nofw: 'Прошивка не завантажилась, тому «Прошити» вимкнено. Онови сторінку або обери файл.', why_own: '«Прошити» вимкнено, поки не поставиш галочку вище для свого файлу.',
     flashing: 'Прошиваю. Не відключай прилад.', done: 'Готово. Прилад перезапускається з новою прошивкою.',
     failed: 'Помилка: ', nofw: 'Вбудовану прошивку не вдалося завантажити. Обери файл.', cancelled: 'Прилад не обрано.',
     port: 'Порт відкрито.', sn: 'Серійний номер чипа: ', wrote: 'Записано байтів: ',
@@ -282,6 +286,7 @@ function applyLang() {
   document.querySelectorAll('[data-alt]').forEach((e) => { e.alt = t(e.dataset.alt); });
   document.querySelectorAll('[data-lang]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.lang === lang)));
   setState(stateKey);
+  if (whyKey) $('why').textContent = t(whyKey);
 }
 document.querySelectorAll('[data-lang]').forEach((b) => b.addEventListener('click', () => {
   lang = b.dataset.lang; try { localStorage.setItem('lang', lang); } catch { /* storage blocked */ }
@@ -296,7 +301,7 @@ function setState(key, cls = 'muted', extra = '') {
 function log(msg, cls = '') { const l = $('log'); const d = document.createElement('div'); if (cls) d.className = cls; d.textContent = msg; l.appendChild(d); l.scrollTop = l.scrollHeight; }
 
 // ---- the firmware: bundled (same site) or a file the user picks
-let image = null, bundled = null, custom = false, link = null, ready = false, busy = false;
+let image = null, bundled = null, custom = false, link = null, ready = false, busy = false, whyKey = '';
 async function show(bytes, name, version) {
   try { image = checkImage(bytes); } catch (e) { image = null; log(e.message, 'err'); }
   $('fw-name').textContent = name;
@@ -326,15 +331,18 @@ function update() {
   $('flash').className = $('flash').disabled ? '' : 'primary';
   $('connect').className = ready ? '' : 'primary';
   $('connect').disabled = busy;
+  const why = !ready || busy ? '' : !image ? 'why_nofw' : custom && !$('own').checked ? 'why_own' : '';
+  whyKey = why; $('why').textContent = why ? t(why) : ''; $('why').classList.toggle('hide', !why);
 }
 
 // ---- connect
 async function disconnect() { if (link) { const l = link; link = null; await l.close(); } ready = false; update(); }
 $('connect').addEventListener('click', async () => {
-  await disconnect(); $('bar').classList.add('hide'); $('log').textContent = '';
+  await disconnect(); $('bar').classList.add('hide');
   let port;
   try { port = await navigator.serial.requestPort(); } catch { setState('cancelled'); return; }
   busy = true; update(); setState('checking');
+  if (!image && !custom) await loadBundled();            /* the firmware did not load at page start: try again */
   try {
     link = new Link(port); await link.open(); log(t('port'));
     const p = await probe(link);

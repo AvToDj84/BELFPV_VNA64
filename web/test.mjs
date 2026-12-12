@@ -93,4 +93,13 @@ const bytes = new Uint8Array(image.buffer, image.byteOffset, image.byteLength);
   assert.equal(odd.length % 4, 0); assert.equal(odd.at(-1), 0xff);
   assert.equal(encodeChunk(new Uint8Array(300)).length, 3 + 255 + 3 + 45 + 1);
 }
+// 6. the page: every id is unique (a repeated id once made the Flash handler fire from the wrong element)
+{
+  const html = readFileSync(new URL('./index.html', import.meta.url), 'utf8');
+  const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]);
+  const dup = [...new Set(ids.filter((i, n) => ids.indexOf(i) !== n))];
+  assert.deepEqual(dup, [], 'duplicate id: ' + dup);
+  for (const m of html.matchAll(/\$\('([\w-]+)'\)/g)) assert.ok(ids.includes(m[1]), 'script uses a missing id: ' + m[1]);
+  for (const m of html.matchAll(/href="#([\w-]+)"/g)) assert.ok(ids.includes(m[1]), 'anchor without a target: ' + m[1]);
+}
 console.log('ALL PASSED');
