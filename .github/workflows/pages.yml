@@ -1,7 +1,7 @@
 name: Firmware download and moved-page note
 
 # Publishes on GitHub Pages the newest non-pre-release firmware, and a note that the web pages
-# moved to https://vtx.in.ua/litevna (repo BUSHA/vtxconfig, folder litevna/). The flasher there
+# moved to https://vtx.in.ua/mafiavna (repo BUSHA/vtxconfig, folder mafiavna/). The flasher there
 # loads mafiavna64.bin and version.txt from this site. It runs after a Release is built,
 # when web/ changes on main, or by hand. The firmware file is copied from the Release,
 # so the site and the Release always carry the same image.

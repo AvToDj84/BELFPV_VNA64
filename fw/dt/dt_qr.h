@@ -9,4 +9,4 @@ typedef struct {
   uint8_t stride;        // bytes per row
 } dt_qr_t;
 
-extern const dt_qr_t dt_qr_site;     // https://vtx.in.ua/litevna/
+extern const dt_qr_t dt_qr_site;     // https://vtx.in.ua/mafiavna/

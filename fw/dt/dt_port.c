@@ -606,7 +606,7 @@ static void draw_about(void)
     add(add(b, TR("Зібрано: ", "Built: ")), __DATE__); txt(14, 108, &dt_font_body, C->muted, DT_LEFT, b);
     dt_hline(14, 138, DT_W - 28, 1, C->rule);
     dt_text(14, 150, &dt_font_small, C->muted, DT_LEFT, TR("САЙТ", "WEBSITE"));
-    dt_text(14, 168, &dt_font_body, C->text, DT_LEFT, "vtx.in.ua/litevna");
+    dt_text(14, 168, &dt_font_body, C->text, DT_LEFT, "vtx.in.ua/mafiavna");
     dt_text(14, 204, &dt_font_small, C->muted, DT_LEFT, TR("НА ОСНОВІ", "BASED ON"));
     dt_text(14, 222, &dt_font_body, C->text, DT_LEFT, "AetherVNA " MDOT " AetherSDR");
     dt_text(14, 244, &dt_font_body, C->text, DT_LEFT, "DipStick " MDOT " HamRadioDude");

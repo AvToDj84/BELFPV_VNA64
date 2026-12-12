@@ -2,7 +2,7 @@
 
 Firmware for the **LiteVNA 64** made for quick FPV antenna checks. English by default, Ukrainian in Settings.
 
-[Українською нижче](#українською) · [Web page with the flasher](https://vtx.in.ua/litevna)
+[Українською нижче](#українською) · [Web page with the flasher](https://vtx.in.ua/mafiavna)
 
 **Tested only on the LiteVNA 64 (Zeenko ZN-406), HW version 64-0.3.2.** Other units and versions are not tested.
 
@@ -46,9 +46,9 @@ The firmware never touches the bootloader.
 
 ### Web flasher
 
-No Python needed: <https://vtx.in.ua/litevna> flashes the newest release from a browser with Web Serial (Chrome, Edge or Opera on a computer). Enter update mode, press "Connect", pick the device, press "Flash". It writes the same bytes as `bootload_firmware.py` (checked by the tests of the web pages). It cannot make a backup: the update mode of the bootloader can only write flash, not read it ([LiteVNA User Guide](https://www.rcscomponents.kiev.ua/datasheets/LiteVNA_User-Guide.pdf), "Register descriptions (DFU mode)"). The pages live in the site repo of vtx.in.ua, not here. They load the firmware from the GitHub Pages of this repo, so a new Release reaches them by itself. The old address <https://busha.github.io/MafiaVNA64/> shows a note with the new one.
+No Python needed: <https://vtx.in.ua/mafiavna> flashes the newest release from a browser with Web Serial (Chrome, Edge or Opera on a computer). Enter update mode, press "Connect", pick the device, press "Flash". It writes the same bytes as `bootload_firmware.py` (checked by the tests of the web pages). It cannot make a backup: the update mode of the bootloader can only write flash, not read it ([LiteVNA User Guide](https://www.rcscomponents.kiev.ua/datasheets/LiteVNA_User-Guide.pdf), "Register descriptions (DFU mode)"). The pages live in the site repo of vtx.in.ua, not here. They load the firmware from the GitHub Pages of this repo, so a new Release reaches them by itself. The old address <https://busha.github.io/MafiaVNA64/> shows a note with the new one.
 
-A second page, <https://vtx.in.ua/litevna/remote> ("Control"), shows the screen of a running device and works it: click the screen to touch it; the arrow keys, Enter and Esc stand in for the jog. It needs a firmware that has the `remote` console command. A firmware that also has `remote screen` sends the picture only when it changes, so the page follows the device closely; an older one is read about once a second.
+A second page, <https://vtx.in.ua/mafiavna/remote> ("Control"), shows the screen of a running device and works it: click the screen to touch it; the arrow keys, Enter and Esc stand in for the jog. It needs a firmware that has the `remote` console command. A firmware that also has `remote screen` sends the picture only when it changes, so the page follows the device closely; an older one is read about once a second.
 
 "Antenna report" on that page reads the measurement behind the screen (`remote data`): the best frequency, SWR, return loss, impedance, where the antenna works, the video channels, an SWR chart and a Smith chart. "Export" saves it all as one HTML file with every point, a CSV and a Touchstone `.s1p` file, and a screenshot of the measurement. You can give the antenna a name; it goes into the report and the file names.
 
@@ -64,7 +64,7 @@ Screen simulator: `cd sim && ./run.sh` (Linux, `gcc -m32`).
 
 ## Українською
 
-Прошивка для **LiteVNA 64**, щоб швидко перевіряти FPV-антени. Англійська мова за замовчуванням, українська в налаштуваннях. [Сторінка з прошивачем](https://vtx.in.ua/litevna).
+Прошивка для **LiteVNA 64**, щоб швидко перевіряти FPV-антени. Англійська мова за замовчуванням, українська в налаштуваннях. [Сторінка з прошивачем](https://vtx.in.ua/mafiavna).
 
 **Перевірено тільки на LiteVNA 64 (Zeenko ZN-406), HW version 64-0.3.2.**
 
