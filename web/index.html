@@ -3,305 +3,37 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>MafiaVNA64 web flasher</title>
+<title>MafiaVNA64 moved to vtx.in.ua/litevna</title>
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="canonical" href="https://vtx.in.ua/litevna/">
 <meta name="theme-color" content="#0d0d0d">
-<meta name="description" content="Firmware for the LiteVNA 64 for quick FPV antenna checks, with a flasher that works in the browser.">
-<link rel="stylesheet" href="style.css">
+<style>
+  :root { color-scheme:dark; }
+  body { margin:0; background:#0d0d0d; color:#eee; font:16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width:480px; margin:0 auto; padding:40px 16px; }
+  h1 { display:flex; align-items:center; gap:12px; margin:0 0 20px; font-size:1.35rem; }
+  h1 img { width:36px; height:36px; border-radius:8px; }
+  .note { margin:0 0 20px; padding:14px 16px; border:1px solid #2a2a2a; border-radius:12px; background:#161616; }
+  .note p { margin:0; } .note p + p { margin-top:8px; color:#9a9a9a; }
+  .links { display:grid; gap:10px; }
+  a { display:flex; align-items:center; justify-content:center; min-height:44px; padding:6px 12px; border:1px solid #2a2a2a; border-radius:8px; background:#222; color:#eee; font-weight:600; text-align:center; text-decoration:none; }
+  a.primary { background:#ffd000; border-color:#ffd000; color:#111; }
+  a:hover { border-color:#ffd000; }
+  a:focus-visible { outline:2px solid #ffd000; outline-offset:2px; }
+</style>
 </head>
 <body>
 <main>
-  <header>
-    <img src="favicon.svg" alt="" width="36" height="36">
-    <h1>MafiaVNA64</h1>
-    <div class="lang" role="group" aria-label="Language">
-      <button type="button" data-lang="en" aria-pressed="true">EN</button>
-      <button type="button" data-lang="uk" aria-pressed="false">UK</button>
-    </div>
-  </header>
-
-  <section class="hero">
-    <p class="lead" data-t="intro"></p>
-    <p class="tested" data-t="tested"></p>
-    <div class="links">
-      <a class="btn primary" href="#flasher" data-t="b_flash"></a>
-      <a class="btn" href="remote.html" data-t="b_remote"></a>
-      <a class="btn" href="https://github.com/BUSHA/MafiaVNA64/releases" target="_blank" rel="noopener" data-t="b_rel"></a>
-      <a class="btn" href="https://github.com/BUSHA/MafiaVNA64" target="_blank" rel="noopener" data-t="b_src"></a>
-    </div>
-    <ul class="shots">
-      <li><figure><img src="screens/check.png" width="320" height="480" loading="lazy" data-alt="c_check" alt=""><figcaption data-t="c_check"></figcaption></figure></li>
-      <li><figure><img src="screens/channels.png" width="320" height="480" loading="lazy" data-alt="c_chan" alt=""><figcaption data-t="c_chan"></figcaption></figure></li>
-      <li><figure><img src="screens/ranges.png" width="320" height="480" loading="lazy" data-alt="c_ranges" alt=""><figcaption data-t="c_ranges"></figcaption></figure></li>
-    </ul>
-  </section>
-
-  <section class="block">
-    <h2 data-t="h_what"></h2>
-    <ul class="features">
-      <li><b data-t="f1t"></b><span data-t="f1d"></span></li>
-      <li><b data-t="f2t"></b><span data-t="f2d"></span></li>
-      <li><b data-t="f3t"></b><span data-t="f3d"></span></li>
-      <li><b data-t="f4t"></b><span data-t="f4d"></span></li>
-      <li><b data-t="f5t"></b><span data-t="f5d"></span></li>
-      <li><b data-t="f6t"></b><span data-t="f6d"></span></li>
-    </ul>
-    <ul class="shots">
-      <li><figure><img src="screens/menu.png" width="320" height="480" loading="lazy" data-alt="c_menu" alt=""><figcaption data-t="c_menu"></figcaption></figure></li>
-      <li><figure><img src="screens/calibrate.png" width="320" height="480" loading="lazy" data-alt="c_cal" alt=""><figcaption data-t="c_cal"></figcaption></figure></li>
-      <li><figure><img src="screens/about.png" width="320" height="480" loading="lazy" data-alt="c_about" alt=""><figcaption data-t="c_about"></figcaption></figure></li>
-    </ul>
-  </section>
-
-  <section class="block">
-    <h2 data-t="h_hw"></h2>
-    <div class="card">
-      <ul class="warnlist">
-        <li data-t="hw1"></li><li data-t="hw2"></li><li data-t="hw3"></li><li data-t="hw4"></li><li data-t="hw5"></li><li data-t="hw6"></li>
-      </ul>
-    </div>
-  </section>
-
-  <section class="block" id="flasher">
-    <h2 data-t="h_flashsec"></h2>
-    <div id="unsupported" class="card hide"><p class="err" style="margin:0" data-t="unsupported"></p></div>
-
-    <div class="card">
-      <h2 data-t="h_steps"></h2>
-      <ol class="steps">
-        <li data-t="s1"></li>
-        <li data-t="s2"></li>
-        <li data-t="s3"></li>
-      </ol>
-    </div>
-
-    <div class="card fw">
-      <h2 data-t="h_fw"></h2>
-      <div class="name"><b id="fw-name">…</b><span id="fw-meta"></span></div>
-      <div class="sha" id="fw-sha"></div>
-      <div class="row">
-        <label class="file"><input id="file" type="file" accept=".bin" class="sr"><span data-t="other"></span></label>
-        <button type="button" id="use-bundled" class="file hide" data-t="bundled"></button>
-      </div>
-      <label class="chk hide" id="own-wrap"><input type="checkbox" id="own"><span data-t="own"></span></label>
-    </div>
-
-    <div class="card">
-      <p class="note" data-t="flash_note"></p>
-      <div class="row actions">
-        <button type="button" id="connect" class="primary" data-t="connect"></button>
-        <button type="button" id="flash" disabled data-t="flash"></button>
-      </div>
-      <p id="state" role="status"></p>
-      <p id="why" class="why hide" role="status"></p>
-      <progress id="bar" class="hide" max="100" value="0"></progress>
-      <pre id="log" aria-live="polite"></pre>
-    </div>
-  </section>
-
-  <footer class="block">
-    <p data-t="credits"></p>
-  </footer>
+  <h1><img src="favicon.svg" alt="">MafiaVNA64</h1>
+  <div class="note">
+    <p>This page moved to <b>vtx.in.ua/litevna</b>. The flasher and the screen control are there.</p>
+    <p lang="uk">Сторінка переїхала на <b>vtx.in.ua/litevna</b>. Прошивач і керування екраном тепер там.</p>
+  </div>
+  <div class="links">
+    <a class="primary" href="https://vtx.in.ua/litevna/">Open · Відкрити</a>
+    <a href="https://vtx.in.ua/litevna/remote">Control · Керувати</a>
+    <a href="https://github.com/BUSHA/MafiaVNA64">Source code · Вихідний код</a>
+  </div>
 </main>
-
-<script type="module">
-import { Link, probe, serialNumber, flash, checkImage, sha256Hex, APP_ADDR } from './flasher.js';
-import { startLang } from './i18n.js';
-
-const TXT = {
-  en: {
-    intro: 'Firmware for the LiteVNA 64 to check FPV antennas quickly: best frequency, SWR, working band, channel table and easy calibration.',
-    tested: 'Tested only on the LiteVNA 64 (Zeenko ZN-406), HW version 64-0.3.2. Other units and versions are not tested.',
-    b_flash: 'Flash the firmware',
-    b_remote: 'Control',
-    b_rel: 'Releases',
-    b_src: 'Source code',
-    h_flashsec: 'Flash from the browser',
-    flash_note: 'Only for the LiteVNA 64 ZN-406, HW version 64-0.3.2. On other hardware you flash at your own risk.',
-    h_what: 'Features',
-    f1t: 'Antenna check',
-    f1d: 'Best frequency, SWR with a rating, the working band (SWR up to 2) and a graph.',
-    f2t: 'Channel table',
-    f2d: 'The 5.8 GHz table (A, B, E, F, R, L, X) and a 1.2 GHz set, coloured by SWR.',
-    f3t: 'Guided calibration',
-    f3d: 'OPEN, SHORT and LOAD on port 1, with a hint for every step.',
-    f4t: 'One calibration per range',
-    f4d: 'All frequencies, 50-1000 MHz, 1-2 GHz, 2-4 GHz, 4.90-6.30 GHz and two custom ranges. The calibration of each range is kept in flash slot 0-6, the same slots as RECALL in AetherVNA.',
-    f5t: 'Remembers settings',
-    f5d: 'Calibrations, custom ranges, the chosen range and the language survive power off (English or Ukrainian).',
-    f6t: 'AetherVNA interface',
-    f6d: 'The "AetherVNA" item in the main menu switches to the AetherVNA interface; the "MafiaVNA" item there switches back.',
-    c_check: 'Antenna check',
-    c_chan: 'Channel table',
-    c_ranges: 'Ranges and their slots',
-    c_menu: 'Main menu',
-    c_cal: 'Calibration',
-    c_about: 'About',
-    h_hw: 'Hardware and warnings',
-    hw1: 'Tested only on the LiteVNA 64 (Zeenko ZN-406), HW version 64-0.3.2. Other units and versions are not tested.',
-    hw2: 'No warranty. You flash at your own risk.',
-    hw3: 'Saving a calibration writes to flash and may erase the stock firmware\u2019s calibration.',
-    hw4: 'The bootloader is never written. If flashing fails, enter update mode again and retry.',
-    hw5: 'No backup is possible: the update mode cannot read the old firmware back.',
-    hw6: 'Before you go back to Zeenko\u2019s firmware, run "config erase" in the console.',
-    credits: 'Based on AetherVNA, NanoVNA-DipStick and NanoVNA-D, all GPL-3.0-or-later. An independent project, not affiliated with Zeenko.',
-    unsupported: 'This browser has no Web Serial. Use Chrome, Edge or Opera on a computer.',
-    h_steps: 'Before you start', s1: 'Plug the device into this computer with a data cable.',
-    s2: 'Enter update mode: power it off, hold the jog, power it on, release.',
-    s3: 'Press "Connect", pick the device in the list, then "Flash".',
-    h_fw: 'Firmware', other: 'Use another file…', bundled: 'Use the bundled firmware',
-    own: 'This file is not from this project. I know it replaces the firmware and I flash it at my own risk.',
-    connect: 'Connect', flash: 'Flash',
-    idle: 'Not connected.', checking: 'Checking the device…', ready: 'Update mode found. Ready to flash.',
-    notboot: 'The device is not in update mode. Power it off, hold the jog, power it on, release. Then press "Connect" again.',
-    nores: 'The device did not answer. Check the cable and the update mode, then try again.',
-    why_nofw: 'The firmware did not load, so Flash is off. Reload the page or choose a file.', why_own: 'Flash is off until you tick the box above for your own file.',
-    flashing: 'Flashing. Do not unplug the device.', done: 'Done. The device restarts into the new firmware.',
-    failed: 'Failed: ', nofw: 'The bundled firmware could not be loaded. Choose a file.', cancelled: 'No device chosen.',
-    port: 'Serial port opened.', sn: 'Chip serial: ', wrote: 'Wrote bytes: ',
-  },
-  uk: {
-    intro: 'Прошивка для LiteVNA 64, щоб швидко перевіряти FPV-антени: найкраща частота, КСХ, робоча смуга, таблиця каналів і зручне калібрування.',
-    tested: 'Перевірено тільки на LiteVNA 64 (Zeenko ZN-406), HW version 64-0.3.2. Інші прилади та версії не перевірені.',
-    b_flash: 'Прошити',
-    b_remote: 'Керувати',
-    b_rel: 'Релізи',
-    b_src: 'Вихідний код',
-    h_flashsec: 'Прошивка з браузера',
-    flash_note: 'Тільки для LiteVNA 64 ZN-406, HW version 64-0.3.2. На іншому залізі прошиваєш на свій ризик.',
-    h_what: 'Можливості',
-    f1t: 'Перевірка антени',
-    f1d: 'Найкраща частота, КСХ з оцінкою, робоча смуга (КСХ до 2) і графік.',
-    f2t: 'Таблиця каналів',
-    f2d: 'Таблиця 5.8 ГГц (A, B, E, F, R, L, X) і набір 1.2 ГГц, колір показує КСХ.',
-    f3t: 'Калібрування з підказками',
-    f3d: 'OPEN, SHORT і LOAD на порту 1, екран підказує кожен крок.',
-    f4t: 'Калібрування для кожного діапазону',
-    f4d: 'Усі частоти, 50-1000 МГц, 1-2 ГГц, 2-4 ГГц, 4.90-6.30 ГГц і два довільні діапазони. Калібрування кожного лежить у слоті флешу 0-6, у тому самому, що й RECALL в AetherVNA.',
-    f5t: 'Пам’ятає налаштування',
-    f5d: 'Після вимкнення лишаються калібрування, довільні діапазони, обраний діапазон і мова (англійська чи українська).',
-    f6t: 'Інтерфейс AetherVNA',
-    f6d: 'Пункт «AetherVNA» в головному меню перемикає на інтерфейс AetherVNA, а пункт «MafiaVNA» в ньому повертає назад.',
-    c_check: 'Перевірка антени',
-    c_chan: 'Таблиця каналів',
-    c_ranges: 'Діапазони та їхні слоти',
-    c_menu: 'Головне меню',
-    c_cal: 'Калібрування',
-    c_about: 'Про прилад',
-    h_hw: 'Залізо і застереження',
-    hw1: 'Перевірено тільки на LiteVNA 64 (Zeenko ZN-406), HW version 64-0.3.2. Інші прилади та версії не перевірені.',
-    hw2: 'Без гарантій. Прошиваєш на свій ризик.',
-    hw3: 'Збереження калібрування пише у флеш і може стерти калібрування штатної прошивки.',
-    hw4: 'Завантажувач не перезаписується. Якщо прошивка не вдалась, увійди в режим оновлення й повтори.',
-    hw5: 'Бекап неможливий: режим оновлення не вміє читати стару прошивку назад.',
-    hw6: 'Перед поверненням на прошивку Zeenko виконай "config erase" у консолі.',
-    credits: 'Основа: AetherVNA, NanoVNA-DipStick і NanoVNA-D, усі GPL-3.0-or-later. Незалежний проєкт, не пов\u2019язаний із Zeenko.',
-    unsupported: 'Цей браузер не має Web Serial. Користуйся Chrome, Edge або Opera на комп’ютері.',
-    h_steps: 'Перед початком', s1: 'Підключи прилад до комп’ютера кабелем для даних.',
-    s2: 'Режим оновлення: вимкни прилад, затисни джойстик, увімкни, відпусти.',
-    s3: 'Натисни «Підключити», обери прилад у списку, потім «Прошити».',
-    h_fw: 'Прошивка', other: 'Інший файл…', bundled: 'Вбудована прошивка',
-    own: 'Цей файл не з цього проєкту. Я знаю, що він замінює прошивку, і прошиваю на свій ризик.',
-    connect: 'Підключити', flash: 'Прошити',
-    idle: 'Не підключено.', checking: 'Перевіряю прилад…', ready: 'Режим оновлення є. Готово до прошивки.',
-    notboot: 'Прилад не в режимі оновлення. Вимкни, затисни джойстик, увімкни, відпусти. Потім натисни «Підключити» ще раз.',
-    nores: 'Прилад не відповів. Перевір кабель і режим оновлення та спробуй ще раз.',
-    why_nofw: 'Прошивка не завантажилась, тому «Прошити» вимкнено. Онови сторінку або обери файл.', why_own: '«Прошити» вимкнено, поки не поставиш галочку вище для свого файлу.',
-    flashing: 'Прошиваю. Не відключай прилад.', done: 'Готово. Прилад перезапускається з новою прошивкою.',
-    failed: 'Помилка: ', nofw: 'Вбудовану прошивку не вдалося завантажити. Обери файл.', cancelled: 'Прилад не обрано.',
-    port: 'Порт відкрито.', sn: 'Серійний номер чипа: ', wrote: 'Записано байтів: ',
-  },
-};
-const $ = (id) => document.getElementById(id);
-const { t, apply: applyLang } = startLang(TXT, () => {
-  setState(stateKey);
-  if (whyKey) $('why').textContent = t(whyKey);
-});
-
-let stateKey = 'idle', stateCls = 'muted';
-function setState(key, cls = 'muted', extra = '') {
-  stateKey = key; stateCls = cls;
-  const s = $('state'); s.className = cls === 'muted' ? '' : cls; s.textContent = t(key) + extra;
-}
-function log(msg, cls = '') { const l = $('log'); const d = document.createElement('div'); if (cls) d.className = cls; d.textContent = msg; l.appendChild(d); l.scrollTop = l.scrollHeight; }
-
-// ---- the firmware: bundled (same site) or a file the user picks
-let image = null, bundled = null, custom = false, link = null, ready = false, busy = false, whyKey = '';
-async function show(bytes, name, version) {
-  try { image = checkImage(bytes); } catch (e) { image = null; log(e.message, 'err'); }
-  $('fw-name').textContent = name;
-  $('fw-meta').textContent = [version, bytes.length + ' bytes'].filter(Boolean).join(' · ');
-  $('fw-sha').textContent = 'SHA-256 ' + await sha256Hex(bytes);
-  update();
-}
-async function loadBundled() {
-  try {
-    const [b, v] = await Promise.all([fetch('mafiavna64.bin', { cache: 'no-cache' }), fetch('version.txt', { cache: 'no-cache' })]);
-    if (!b.ok) throw new Error(String(b.status));
-    bundled = { bytes: new Uint8Array(await b.arrayBuffer()), version: v.ok ? (await v.text()).trim() : '' };
-    custom = false; $('use-bundled').classList.add('hide'); $('own-wrap').classList.add('hide');
-    await show(bundled.bytes, 'mafiavna64.bin', bundled.version);
-  } catch { log(t('nofw'), 'warn'); $('fw-name').textContent = '-'; $('fw-meta').textContent = ''; $('fw-sha').textContent = ''; }
-}
-$('file').addEventListener('change', async (e) => {
-  const f = e.target.files[0]; if (!f) return;
-  custom = true; $('own').checked = false; $('own-wrap').classList.remove('hide'); $('use-bundled').classList.toggle('hide', !bundled);
-  await show(new Uint8Array(await f.arrayBuffer()), f.name, '');
-});
-$('use-bundled').addEventListener('click', loadBundled);
-$('own').addEventListener('change', update);
-
-function update() {
-  $('flash').disabled = busy || !ready || !image || (custom && !$('own').checked);
-  $('flash').className = $('flash').disabled ? '' : 'primary';
-  $('connect').className = ready ? '' : 'primary';
-  $('connect').disabled = busy;
-  const why = !ready || busy ? '' : !image ? 'why_nofw' : custom && !$('own').checked ? 'why_own' : '';
-  whyKey = why; $('why').textContent = why ? t(why) : ''; $('why').classList.toggle('hide', !why);
-}
-
-// ---- connect
-async function disconnect() { if (link) { const l = link; link = null; await l.close(); } ready = false; update(); }
-$('connect').addEventListener('click', async () => {
-  await disconnect(); $('bar').classList.add('hide');
-  let port;
-  try { port = await navigator.serial.requestPort(); } catch { setState('cancelled'); return; }
-  busy = true; update(); setState('checking');
-  if (!image && !custom) await loadBundled();            /* the firmware did not load at page start: try again */
-  try {
-    link = new Link(port); await link.open(); log(t('port'));
-    const p = await probe(link);
-    if (!p) { setState('nores', 'err'); await disconnect(); }
-    else if (!p.bootloader) { setState('notboot', 'warn'); await disconnect(); }
-    else {
-      const sn = await serialNumber(link); if (sn && !/^[0-]+$/.test(sn)) log(t('sn') + sn);   /* the bootloader may report zeros */
-      ready = true; setState('ready', 'ok');
-    }
-  } catch (e) { setState('failed', 'err', e.message); await disconnect(); }
-  busy = false; update();
-});
-// the device unplugged or restarted: forget the port, but keep a final message ("Done", an error) on the screen
-if (navigator.serial) navigator.serial.addEventListener('disconnect', () => {
-  if (busy) return;
-  const wasReady = stateKey === 'ready';
-  disconnect();
-  if (wasReady) setState('idle');
-});
-
-// ---- flash
-$('flash').addEventListener('click', async () => {
-  if (!link || !image) return;
-  busy = true; update(); setState('flashing', 'warn'); $('bar').classList.remove('hide'); $('bar').value = 0;
-  try {
-    await flash(link, image, (done, total) => { $('bar').value = Math.round(done * 100 / total); });
-    log(t('wrote') + image.length + ' @ 0x' + APP_ADDR.toString(16), 'ok');
-    setState('done', 'ok');
-  } catch (e) { setState('failed', 'err', e.message); }
-  await disconnect(); busy = false; update();
-});
-
-if (!navigator.serial) $('unsupported').classList.remove('hide');
-applyLang(); loadBundled();
-</script>
 </body>
 </html>

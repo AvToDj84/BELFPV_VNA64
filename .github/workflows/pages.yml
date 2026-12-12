@@ -1,9 +1,10 @@
-name: Web flasher
+name: Firmware download and moved-page note
 
-# Publishes web/ (the browser flasher) on GitHub Pages together with the newest
-# non-pre-release firmware. It runs after a Release is built, when web/ changes on main,
-# or by hand. The firmware file is copied from the Release, so the Pages site and the
-# Release always carry the same image.
+# Publishes on GitHub Pages the newest non-pre-release firmware, and a note that the web pages
+# moved to https://vtx.in.ua/litevna (repo BUSHA/vtxconfig, folder litevna/). The flasher there
+# loads mafiavna64.bin and version.txt from this site. It runs after a Release is built,
+# when web/ changes on main, or by hand. The firmware file is copied from the Release,
+# so the site and the Release always carry the same image.
 on:
   workflow_run:
     workflows: [Release]
@@ -35,20 +36,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Test the flasher against the protocol mock
-        run: |
-          # the newest release image is the test input too
-          tag=$(gh release view --json tagName --jq .tagName)
-          mkdir -p fw && gh release download "$tag" --pattern 'mafiavna64-*.bin' --output fw/mafiavna64.bin
-          node web/test.mjs fw/mafiavna64.bin
-
       - name: Assemble the site
         run: |
           tag=$(gh release view --json tagName --jq .tagName)
           mkdir -p _site
-          cp web/*.html web/*.css web/*.js web/favicon.svg _site/
-          cp -r web/screens _site/screens
-          cp fw/mafiavna64.bin _site/mafiavna64.bin
+          cp web/index.html web/favicon.svg _site/
+          cp web/index.html _site/remote.html      # the old address of the Control page
+          gh release download "$tag" --pattern 'mafiavna64-*.bin' --output _site/mafiavna64.bin
           echo "$tag" > _site/version.txt
           # the image must match the checksum published with the Release
           gh release download "$tag" --pattern '*.sha256' --output expected.sha256
