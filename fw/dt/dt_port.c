@@ -287,7 +287,7 @@ static uint64_t cross(int i, int j)
 {
     float si = swr_at(i), sj = swr_at(j);
     float t = isinf(sj) ? 0.0f : (SWR_OK - si) / (sj - si);
-    if (t < 0) t = 0;
+    if (!(t >= 0)) t = 0;                    /* NaN too */
     if (t > 1) t = 1;
     return (uint64_t)((int64_t)freq_at(i) + (int64_t)(t * (float)((int64_t)freq_at(j) - (int64_t)freq_at(i))));
 }
