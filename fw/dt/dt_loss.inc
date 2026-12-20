@@ -144,7 +144,7 @@ LOSS_SMALL static void draw_loss(void)
     dt_text(14, 28, &dt_font_small, C->muted, DT_LEFT, deep ? TR("ВТРАТИ, ЩОНАЙМЕНШЕ", "LOSS, AT LEAST")
             : gain ? TR("ПІДСИЛЕННЯ, СЕРЕДНЄ ПО ДІАПАЗОНУ", "GAIN, MEAN OVER THE RANGE") : TR("ВТРАТИ, СЕРЕДНЄ ПО ДІАПАЗОНУ", "LOSS, MEAN OVER THE RANGE"));
     if (deep) { b[0] = '-'; dt_fmt_uint(b + 1, (uint32_t)lim); }      /* "at least" in words: the huge font has no ">" */
-    else { p = b; if (gain) *p++ = '+'; dt_fmt_fixed(p, avg, 1); }
+    else dt_fmt_fixed(b, avg, 1);            /* no '+': the huge font has none, and GAIN and the colour say it */
     txt(12, 36, &dt_font_huge, deep ? C->warn : C->strong, DT_LEFT, b);
     dt_text(DT_W - 14, 70, &dt_font_big, C->muted, DT_RIGHT, TR("дБ", "dB"));
     if (deep) dt_text(14, 104, &dt_font_body, C->para, DT_LEFT, TR("Далі прилад не відрізнить від нічого.", "Past that the unit cannot tell it from nothing."));

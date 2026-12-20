@@ -474,7 +474,7 @@ static void model(dt_model_t *M)
             k[0] = cal_thru_only ? back : TR("ПРОПУСТИТИ", "SKIP"); k[1] = TR("ВИМІРЯТИ", "MEASURE");
             break;
         }
-        k[0] = back; k[1] = cal_warn ? TR("ПРОПУСТИТИ", "IGNORE") : TR("ВИМІРЯТИ", "MEASURE");
+        k[0] = back; k[1] = cal_warn ? TR("ІГНОРУВАТИ", "IGNORE") : TR("ВИМІРЯТИ", "MEASURE");
         if (cal_warn == 5) k[1] = TR("ПОВТОР OPEN", "REDO OPEN");   /* no IGNORE: it would save a calibration that reads SWR 1 */
         else if (cal_warn) k[2] = TR("ЩЕ РАЗ", "AGAIN");
         break;
@@ -546,11 +546,11 @@ static uint64_t freq_axis(int GX, int GW, int y0, int h)
         int x = GX + i * (GW - 1) / 4;
         uint64_t f = sweep_cfg.start + span * (uint64_t)i / 4;
         char t[16];
-        if (mhz) dt_fmt_uint(t, (uint32_t)((f + MHZ / 2) / MHZ)); else dt_fmt_fixed(t, (float)(f / 1000) / 1e6f, 2);
+        char *e = mhz ? dt_fmt_uint(t, (uint32_t)((f + MHZ / 2) / MHZ)) : dt_fmt_fixed(t, (float)(f / 1000) / 1e6f, 2);
+        if (i == 4) add(e, mhz ? TR(" МГц", " MHz") : TR(" ГГц", " GHz"));   /* the unit on the last label, clear of the y labels */
         if (i > 0 && i < 4) dt_vdash(x, y0, h, 1, 2, 4, C->border);
         txt(x, y0 + h + 3, &dt_font_small, C->muted, i == 0 ? DT_LEFT : i == 4 ? DT_RIGHT : DT_CENTER, t);
     }
-    dt_text(2, y0 + h + 3, &dt_font_small, C->muted, DT_LEFT, mhz ? TR("МГц", "MHz") : TR("ГГц", "GHz"));
     return span;
 }
 /* SWR over the sweep, lowest of the points under each column. The top follows
@@ -1001,7 +1001,7 @@ static void cal_advance(void)
     if (cal_step < 2) { cal_step++; return; }
     if (cal_step == 2) {
         if (cal_solve1()) { cal_step = cal_done = 0; return; }  /* unusable readings: start over */
-        if (open_short_alike()) { cal_reset(); cal_done &= 3; cal_warn = 5; return; }   /* nothing kept: REDO OPEN or BACK */
+        if (open_short_alike()) { cal_reset(); cal_done = 0; cal_warn = 5; return; }   /* nothing kept: REDO OPEN or BACK */
         cal_step = 3; return;              /* port 1 is done and in use; THRU is offered */
     }
     cal_finish();

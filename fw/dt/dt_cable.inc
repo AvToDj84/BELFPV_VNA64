@@ -196,7 +196,7 @@ static void draw_cable(void)
         p = dt_fmt_fixed(b, K.delay * 1e9f, 2); add(p, TR(" нс в один бік", " ns one way"));
         txt(DT_W - 14, y + 22, &dt_font_body, C->muted, DT_RIGHT, b);
         dt_text(14, y + 46, &dt_font_small, C->muted, DT_LEFT, TR(cab_coax[cab_vf].uk, cab_coax[cab_vf].en));
-        p = add(b, TR("межа діапазону ", "range limit ")); cab_len(p, maxm);
+        p = add(b, TR("межа ", "range limit ")); cab_len(p, maxm);
         txt(DT_W - 14, y + 46, &dt_font_small, C->muted, DT_RIGHT, b);
     }
     cab_help();

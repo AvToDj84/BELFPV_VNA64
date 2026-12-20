@@ -348,7 +348,7 @@ static void build_cal_step(const dt_model_t *m) {
     cal_header(m, 92, TR("НЕОБОВ'ЯЗКОВО", "OPTIONAL"));
     dt_text(18, 126, &dt_font_title, T->strong, DT_LEFT, TR("Поставте THRU", "Connect the THRU"));   // the title font has these letters only
     wrap(18, 168, DT_W - 36, &dt_font_body, T->para,
-         TR("З'єднайте PORT 1 і PORT 2 кабелями, якими будете міряти, без нічого між ними. Потім ВИМІРЯТИ.",
+         TR("З'єднайте PORT 1 і PORT 2 своїми кабелями, без нічого між ними. Потім ВИМІРЯТИ.",
             "Join PORT 1 to PORT 2 with the cables you will measure with, nothing between. Then MEASURE."), 18);
   } else {
   port_arrow();
@@ -379,10 +379,10 @@ static void build_cal_step(const dt_model_t *m) {
               m->cal_thru ? TR("немає сигналу", "no signal") : TR("перевірте", "check part"));
     else if (cur) {
       dt_text(DT_W - 14, y + (rh - dt_font_small.height) / 2, &dt_font_small, T->accent_text, DT_RIGHT, TR("зараз", "now"));
-      tri_right(DT_W - 48, y + rh / 2, 5, T->accent_text);
+      tri_right(DT_W - 14 - dt_text_width(&dt_font_small, TR("зараз", "now")) - 15, y + rh / 2, 5, T->accent_text);   // clear of the word in either language
     } else if (done) {
       dt_text(DT_W - 14, y + (rh - dt_font_small.height) / 2, &dt_font_small, T->good, DT_RIGHT, TR("готово", "done"));
-      check_mark(DT_W - 60, y + rh / 2 - 5, 10, 2, T->good);
+      check_mark(DT_W - 14 - dt_text_width(&dt_font_small, TR("готово", "done")) - 22, y + rh / 2 - 5, 10, 2, T->good);
     } else if (i == 2)
       dt_text(DT_W - 14, y + (rh - dt_font_small.height) / 2, &dt_font_small, T->muted, DT_RIGHT, "50 " OHM);
   }
@@ -394,7 +394,7 @@ static void build_cal_step(const dt_model_t *m) {
       dt_rect(27, y + 8, 2, 7, T->bg);
       dt_rect(27, y + 17, 2, 2, T->bg);
       dt_text(50, y - 2, &dt_font_bodyb, T->warn, DT_LEFT, TR("PORT 2 НІЧОГО НЕ ЧУЄ", "PORT 2 HEARS NOTHING"));
-      p = cat(b, TR("Під'єднайте кабель до обох портів або ", "Put the cable on both ports, or ")); p = cat(p, m->keys[0] ? m->keys[0] : ""); cat(p, ".");   // SKIP, or BACK
+      p = cat(b, TR("Кабель на 2 порти або ", "Put the cable on both ports, or ")); p = cat(p, m->keys[0] ? m->keys[0] : ""); cat(p, ".");   // SKIP, or BACK
       wrap(50, y + 16, DT_W - 64, &dt_font_body, T->para, dt_strdup(b), 17);
     } else {
       dt_frame(18, y + 2, 20, 20, 2, T->muted);
