@@ -605,6 +605,16 @@ static void message(const char *big, const char *small)
     dt_text(DT_W / 2, 190, &dt_font_big, C->warn, DT_CENTER, big);
     dt_text(DT_W / 2, 222, &dt_font_body, C->para, DT_CENTER, small);
 }
+/* the share of the power that goes into the antenna (not radiated: its efficiency is unknown), 1 - |G|^2,
+ * and the mismatch loss -10 log10 of that; "96 %" / "96 % \x80 -0.18 dB" */
+static float power_in(float swr) { float g = (swr - 1.0f) / (swr + 1.0f); return swr >= 1.0f && swr < 1e6f ? 1.0f - g * g : 0.0f; }
+static char *power_str(char *p, float swr, int db)
+{
+    float a = power_in(swr);
+    p = dt_fmt_uint(p, (uint32_t)(a * 100.0f + 0.5f)); p = add(p, " %");
+    if (db && a > 0.001f) { p = add(p, " " MDOT " " MINUS); p = dt_fmt_fixed(p, -10.0f * log10f(a), 2); p = add(p, TR(" дБ", " dB")); }
+    return p;
+}
 static void channel_str(char *p, int row, int col, uint16_t mhz, float s, const char (*names)[2])
 {
     p = add(p, names ? names[row] : "CH "); p = dt_fmt_uint(p, (uint32_t)(names ? col : row * 8 + col) + 1);   /* 2.4 / 3.3: CH 1-31 */
@@ -687,6 +697,10 @@ static void draw_check(void)
         p = dt_fmt_fixed(p, r, 1); p = add(p, x < 0 ? " " MINUS " j" : " + j"); p = dt_fmt_fixed(p, x < 0 ? -x : x, 1); add(p, " " OHM);
         txt(14, y + 4, &dt_font_body, C->muted, DT_LEFT, b); y += 22;
     }
+    if (R.swr < 1e6f) {                      /* how much goes into the antenna at the best frequency */
+        p = add(b, TR("В антену: ", "Into the antenna: ")); p = power_str(p, R.swr, 1); add(p, TR(" на найкращій", " at best"));
+        txt(14, y + 2, &dt_font_body, swr_color(R.swr), DT_LEFT, b); y += 20;
+    }
     {                                        /* trim advice: the table in this range up to 2.8 GHz nearest the dip */
         unsigned m = chan_fit(); uint32_t tg = 0, bd = UINT32_MAX, dm = (uint32_t)(R.best / MHZ);
         for (int i = 0; i < NCHAN; i++) {
@@ -734,7 +748,11 @@ static void draw_chan(void)
     pick_t P[3]; int np = best_n(T, P, 3);
     uint16_t best = np ? P[0].f : 0;
     dt_text(14, 30, &dt_font_small, C->muted, DT_LEFT, TR("НАЙКРАЩИЙ КАНАЛ", "BEST CHANNEL"));
-    if (best) { channel_str(b, P[0].r, P[0].c, best, P[0].s, T->names); txt(14, 46, &dt_font_big, swr_color(P[0].s), DT_LEFT, b); }
+    if (best) {
+        char *q = b; channel_str(b, P[0].r, P[0].c, best, P[0].s, T->names); while (*q) q++;
+        q = add(q, " " MDOT " "); power_str(q, P[0].s, 0);   /* into the antenna on the best channel */
+        txt(14, 46, &dt_font_big, swr_color(P[0].s), DT_LEFT, b);
+    }
     for (int c = 0; c < 8; c++) { dt_fmt_uint(b, (uint32_t)c + 1); txt(24 + c * 37 + 18, 80, &dt_font_small, C->muted, DT_CENTER, b); }
     for (int r = 0; r < rows; r++) {
         int y = 98 + r * 46;
