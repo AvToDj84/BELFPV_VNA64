@@ -678,8 +678,8 @@ static void draw_edit(void)
         uint16_t v = i ? edit.hi : edit.lo;
         if (on) { dt_rect(0, y, DT_W, FIELD_H - 4, C->panel); dt_rect(0, y, 6, FIELD_H - 4, C->accent_text); }
         dt_text(14, y + 14, &dt_font_big, on ? C->accent_text : C->text, DT_LEFT, i ? TR("Кінець", "Stop") : TR("Початок", "Start"));
-        if (v) dt_fmt_uint(b, v); else add(b, "_");
-        txt(DT_W - 70, y + 6, &dt_font_title, on ? C->accent_text : C->text, DT_RIGHT, b);
+        if (v) { dt_fmt_uint(b, v); txt(DT_W - 70, y + 6, &dt_font_title, on ? C->accent_text : C->text, DT_RIGHT, b); }
+        else dt_rect(DT_W - 86, y + 31, 16, 3, on ? C->accent_text : C->text);   /* "_": the title font has no '_' (it drew nothing) */
         dt_text(DT_W - 12, y + 18, &dt_font_body, C->muted, DT_RIGHT, TR("МГц", "MHz"));
     }
     dt_text(DT_W / 2, 140, &dt_font_body, edit_bad ? C->warn : C->muted, DT_CENTER,
