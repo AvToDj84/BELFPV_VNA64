@@ -1,0 +1,190 @@
+# BELFPV_VNA64: handleiding
+
+**BELFPV_VNA64** is firmware voor de **LiteVNA 64** (Zeenko ZN-406, HW 64-0.3.2). Hij is gebaseerd op [MafiaVNA64](https://github.com/BUSHA/MafiaVNA64) van BUSHA, die draait op de AetherVNA-kern. Alleen FPV-banden: 868/915 MHz (ELRS), 1.2, 2.4, 3.3 en 5.8 GHz.
+
+> **Status:** wat met *(nieuw)* gemarkeerd is, is getest in een simulator op de computer, nog niet op het apparaat. Flashen op eigen risico; zie de waarschuwingen in de [README](../README.md).
+
+Het apparaat toont **Engels** of **Oekraïens** (Settings → Language). Schermteksten staan hier in het Engels.
+
+[English](FPV-manual.md) · [Українською](FPV-manual-uk.md)
+
+---
+
+## 1. Bediening
+
+| Bediening | Wat het doet |
+|---|---|
+| **Jog links / rechts** | Door lijsten; op een meetscherm: vorig / volgend bereik (of tabel) |
+| **Jog indrukken** (rechts vasthouden) | Item openen; op een meetscherm: **kalibreren** |
+| **Links vasthouden** | Terug naar het hoofdmenu |
+| **Softkeys** (onderste rij) | Per scherm, bijv. ▼ ▲, VF, PIG, CAL, MENU |
+| **Tikken** | Menu-items, softkeys, kanaalcellen (trimdoel) |
+
+De **statusbalk** bovenaan toont het scherm, het bereik of de tabel, en de kalibratie:
+- **CAL OK:** gekalibreerd;
+- **NO CAL:** niet gekalibreerd;
+- **CAL+PIG:** gekalibreerd, en er wordt een pigtail weggerekend (hoofdstuk 7).
+
+## 2. Hoofdmenu
+
+1. **Auto: find the band** *(nieuw)*
+2. Antenna Check
+3. Range
+4. Channel table
+5. Cable loss
+6. Loss / Gain (PORT 2)
+7. Calibrate
+8. Settings
+9. AetherVNA (de volledige klassieke VNA-interface)
+
+## 3. Bereiken en kalibratie
+
+| Slot | Bereik | Kanaaltabellen erin |
+|---|---|---|
+| 0 | All frequencies (0-6300 MHz) | alle |
+| 1 | 50-1000 MHz | ELRS 868, ELRS 915 *(nieuw)* |
+| 2 | 1.00-2.00 GHz | 1.2 GHz |
+| 3 | 2.00-4.20 GHz | 2.4 GHz, 3.3 GHz |
+| 4 | 4.90-6.30 GHz | 5.8 GHz |
+| 5, 6 | eigen bereik | hangt ervan af |
+
+- **Elk bereik heeft zijn eigen kalibratie**, in een eigen flash-slot. Kies je het bereik, dan komt die vanzelf terug.
+- **Kalibreer** op de kale SMA-poort van PORT 1: **OPEN, SHORT, LOAD**, daarna eventueel **THRU** (PORT 1 naar PORT 2, alleen nodig voor Loss / Gain).
+- **Overstappen van de originele firmware:** bereik 3 was daar 2.00-4.00 GHz en is hier 2.00-4.20 GHz. Kalibreer bereik 3 opnieuw na het flashen.
+- **Verkeerd onderdeel:** lijken OPEN en SHORT op elkaar, dan weigert de wizard en vraagt om **REDO OPEN**.
+
+## 4. Auto: de band vinden *(nieuw)*
+
+Sluit de antenne aan en kies **Auto**.
+
+1. Auto zoekt:
+   - op **All frequencies** als dat gekalibreerd is (één grove sweep);
+   - anders op elk gekalibreerd FPV-bereik na elkaar: 50-1000 MHz, 1-2, 2-4.2 en 4.9-6.3 GHz.
+2. De **diepste SWR-dip onder 3** kiest de band. Het bereik wordt ingesteld (en onthouden), en de **kanaaltabel** gaat open. Past er geen tabel, dan opent **Antenna Check**.
+3. De bovenste regel toont wat gevonden is, bijv. `AUTO 5.8 GHz · DIP 5790 · ALSO 2410`. **ALSO** noemt een tweede dip onder SWR 2 in een andere band (een dualband-antenne). De regel verdwijnt bij je volgende toets, tik of jog.
+
+Andere uitkomsten:
+- **No dip found:** nergens onder SWR 3. Controleer de antenne en de connector.
+- **Nothing calibrated:** kalibreer All, of één FPV-bereik.
+- **Dip at … MHz, Calibrate … first:** gevonden op All, maar het eigen bereik van die band is niet gekalibreerd. Druk op **CAL**; na het kalibreren zoekt Auto vanzelf opnieuw.
+- **Afbreken:** MENU of links vasthouden. Het bereik blijft zoals het was.
+
+## 5. Antenna Check
+
+- **Beste frequentie** met de SWR: GOOD tot 1.5, OK tot 2.0, POOR daarboven.
+- **WORKS:** de stukken waar de SWR op of onder 2 blijft.
+- **Channel:** het kanaal het dichtst bij de dip.
+- **Z at best:** de impedantie, R + jX.
+- **Into the antenna** *(nieuw)*: hoeveel van het vermogen de antenne in gaat op de beste frequentie, bijv. `96 % · −0.18 dB`. Dat is niet "uitgestraald": met één poort ziet de VNA het rendement van de antenne zelf niet.
+- **Through the pigtail** *(nieuw, met PIG aan)*: wat via de pigtail in de antenne komt (aanpassing plus kabelverlies).
+- **Trimadvies** (hieronder).
+- **Grafiek** van de SWR over het bereik.
+
+Meldingen:
+- **No antenna:** bijna de hele sweep kaatst alles terug. Controleer de connector en het bereik.
+- **Calibrate first:** dit bereik heeft geen kalibratie.
+
+## 6. Kanaaltabel
+
+| Tabel | Bereik | Kanalen |
+|---|---|---|
+| 5.8 GHz | 4.90-6.30 | A, B, E, F, R, L, X |
+| 3.3 GHz | 2.00-4.20 | 2870-4070, om de 40 MHz (CH 1-31) |
+| 2.4 GHz | 2.00-4.20 | 2200-2500, om de 20 MHz (CH 1-16) |
+| 1.2 GHz | 1.00-2.00 | 1080-1360 |
+| 868 MHz *(nieuw)* | 50-1000 | ELRS EU, 863-870 |
+| 915 MHz *(nieuw)* | 50-1000 | ELRS FCC, 904-925 |
+
+**De tabel lezen:**
+- De cellen kleuren met de SWR: groen tot 1.5, geel tot 2.0, rood daarboven.
+- **BEST CHANNEL** toont kanaal, frequentie, SWR en *(nieuw)* het % dat de antenne in gaat.
+- De 2e en 3e keus hebben een kader. Elk ligt minstens 37 MHz (één Raceband-stap) van de keuzes ervoor, dus het zijn echte alternatieven, geen buren in dezelfde dip.
+
+**De tabel kiezen:**
+- De tabel volgt vanzelf het bereik.
+- Op een bereik met meerdere tabellen (2.00-4.20: 2.4 en 3.3; 50-1000: 868 en 915; All) kiest de **SWR-dip** de tabel.
+- Met de jog wissel je alleen met de hand als het bereik de keus open laat.
+
+**Trimadvies** (voor lineaire antennes: dipool, monopool/sprietantenne, ground plane; een biquad alleen bij benadering; tot 2.8 GHz):
+1. **Tik op een kanaal** om het doel te maken. Tik nog eens om terug te gaan naar het midden van de tabel.
+2. Het advies zegt **SHORTEN x.x %**, **LENGTHEN x.x %** of **ON TARGET** (binnen 0,3 %). Haal dat deel van de elementlengte eraf, of zet het erbij.
+3. Andere meldingen:
+   - "No SWR dip": geen dip onder SWR 3;
+   - "Dip far from the target: other band?": meer dan 25 % ernaast;
+   - SHORTEN of LENGTHEN zonder %: de dip zit aan de rand van de sweep.
+
+## 7. Kabelverlies en de pigtail (PIG) *(PIG is nieuw)*
+
+### Een kabel meten
+1. Zet de kabel op PORT 1 met het **verre eind open** (of kortgesloten). Kies **Cable loss**.
+2. Het scherm toont:
+   - het **verlies in één richting** op de frequentie van de band, en het % vermogen dat doorkomt;
+   - **OPEN END** of **SHORTED**;
+   - het verlies over het bereik;
+   - de **lengte**, uit de looptijd en de verkortingsfactor. Met **VF** kies je RG316/RG178 (0.70), RG58/LMR-100 (0.66), LMR-200/240/400 (0.85) of elektrische lengte (1.00). VF verandert alleen de getoonde lengte.
+3. "Far end loaded" betekent een antenne of belasting op het eind, of een kabel met heel veel verlies: geen geldige meting.
+
+### PIG: de antenne meten *door* een pigtail heen
+Een pigtail laat een antenne **beter** lijken dan hij is: het teruggekaatste signaal gaat twee keer door de kabel en verliest twee keer. Met PIG meet je de pigtail één keer, en daarna rekent de VNA hem uit elke meting weg.
+
+1. Kalibreer het bereik zoals altijd op de kale SMA-poort.
+2. Zet de pigtail (of een SMA-naar-U.FL-adapter) op PORT 1, met het **verre eind open**.
+3. Druk op **Cable loss** op **PIG**. Het scherm meldt "Pigtail on", de statusbalk toont **CAL+PIG**.
+4. Sluit de antenne aan op het verre eind. **Antenna Check**, de **kanaaltabel** en **Auto** tonen nu **de antenne zelf**: SWR, beste frequentie, Z en trimadvies.
+5. Stoppen: **PIG OFF** op Cable loss, of uitzetten. De pigtail wordt **nooit onthouden** na uitzetten.
+
+Regels en grenzen:
+- **Meet de pigtail op hetzelfde bereik als de antenne.** Ligt de beste frequentie van de antenne meer dan 50 MHz buiten dat bereik, dan toont Antenna Check "Pigtail measured on …" in plaats van een getal.
+- **Wat het model aanneemt:** een schone 50 Ω-kabel (looptijd, fase van het eind, verlies dat groeit met √f). Een versleten of slechte connector wordt niet gecorrigeerd.
+- **PIG weigert** een kabel met een belasting op het eind of meer dan ongeveer 3 dB verlies ("Far end loaded, or over 3 dB loss"), en een kabel waarvan de fase geen nette lijn is ("Needs an open or shorted far end").
+- **Nauwkeuriger, maar zelden praktisch:** kalibreren op het verre eind zelf vraagt een kalibratieset voor die connector. PIG is de snelle veldmethode.
+
+### U.FL-ontvangerantennes (ELRS)
+- **Adapter:** je hebt een SMA-naar-**U.FL-jack**-adapter nodig (het bustype, zoals op een ontvangerprint). Twee U.FL-plugs passen niet op elkaar.
+- **Stappen:**
+  1. Kalibreer het bereik: 50-1000 MHz voor 868/915, 2.00-4.20 GHz voor 2.4.
+  2. Zet de adapter op PORT 1 met de U.FL-kant open, en druk op Cable loss op **PIG**.
+  3. Klik de antenne erop en gebruik **Auto** of **Antenna Check**.
+- **Voor ELRS 2.4 GHz:** tik in de 2.4-tabel op **2440** als trimdoel.
+- **Houd hem goed vast:**
+  - houd de antenne 20-30 cm van handen, tafel en metaal;
+  - leg het coaxje gestrekt. Over dipolen zonder balun loopt ook stroom over het coaxje, dus hoe je het vasthoudt verandert de meting. Meet twee keer, anders vastgehouden.
+- **Slijtage van de adapter:** U.FL kan zo'n 30 keer aan en af. Doe PIG af en toe opnieuw. Wordt de lijn op Cable loss onrustig, vervang dan de adapter.
+
+## 8. Loss / Gain (PORT 1 → PORT 2)
+
+Voor verzwakkers, filters, kabels met aan beide kanten een connector, en versterkers.
+
+1. **Kalibreer met de THRU-stap:** na LOAD verbind je PORT 1 en PORT 2 met de kabels waarmee je gaat meten, en druk je op MEASURE. Vanuit Loss / Gain opent de toets **THRU** de wizard direct bij die stap.
+2. Zet het te meten onderdeel tussen de kabels. Het scherm toont:
+   - het **gemiddelde** verlies of de versterking, de spreiding, en min..max;
+   - een waarde op de referentiefrequentie van elke tabel: 5800, 1220, 3470, 2440, 868, 915 MHz;
+   - een grafiek.
+3. **Ondergrens:** verlies voorbij de gemeten ondergrens (10-60 dB) leest "over … dB".
+4. "Needs the THRU step": dit bereik heeft nog geen THRU-kalibratie.
+
+## 9. Settings
+
+- Language: English / Українська.
+- Battery.
+- About.
+
+## 10. Eerste controles na het flashen
+
+1. Kalibreer 4.90-6.30 GHz, en controleer dat een goede kalibratieset niet geweigerd wordt.
+2. Doe THRU, en meet daarna een bekende SMA-verzwakker van 10/20/30 dB op Loss / Gain.
+3. Meet een 5.8 GHz-antenne met SMA eerst direct, daarna via een pigtail met PIG aan: SWR binnen ongeveer 0,1 en de dip binnen ongeveer 10 MHz.
+4. Probeer Auto met een 5.8-, een 2.4-, een 1.2 GHz- en een ELRS 868/915-antenne.
+5. Open één keer het AetherVNA-scherm.
+
+## Credits
+
+- **BELFPV_VNA64** is gebaseerd op **[MafiaVNA64](https://github.com/BUSHA/MafiaVNA64)** van BUSHA, op de **AetherVNA**-kern.
+- **Cable loss en Loss / Gain:** overgenomen uit [NanoVNA-DipStick](https://github.com/HamRadioDude/NanoVNA-DipStick) (HamRadioDude en anderen, GPL-3.0-or-later) en aangepast aan de FPV-banden.
+- **BELFPV_VNA64 voegt toe:**
+  - automatische tabelkeuze, en de tabellen voor 3.3, 2.4 en ELRS;
+  - top-3 kanalen;
+  - trimadvies;
+  - vermogen in de antenne;
+  - pigtailcorrectie;
+  - Auto.

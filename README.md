@@ -1,3 +1,32 @@
+# BELFPV_VNA64
+
+Firmware for the **LiteVNA 64** (Zeenko ZN-406, HW 64-0.3.2) for FPV antenna, cable and pigtail checks. It is a fork of **[MafiaVNA64](https://github.com/BUSHA/MafiaVNA64)** by BUSHA, which runs on the **AetherVNA** core. FPV bands only: 868/915 MHz (ELRS), 1.2, 2.4, 3.3 and 5.8 GHz.
+
+**Manual:** [English](docs/FPV-manual.md) · [Nederlands](docs/FPV-handleiding.md) · [Українською](docs/FPV-manual-uk.md)
+
+> **Status:** the features below were tested in a host simulator, not yet on the device. **No warranty. Flash at your own risk.** The warnings of the original README below apply too.
+
+## What BELFPV_VNA64 adds
+
+- **Auto: find the band.** One menu item finds the antenna's band and opens the right channel table.
+- **Channel tables:**
+  - chosen by the range automatically: on ranges with several tables, the SWR dip picks;
+  - tables for 5.8, 3.3, 2.4, 1.2 GHz, and ELRS 868 and 915 MHz;
+  - the **3 best channels**, at least 37 MHz apart.
+- **Trim advice** for linear antennas up to 2.8 GHz: SHORTEN / LENGTHEN x.x % toward a tapped channel.
+- **Power into the antenna**, in % and in dB of mismatch loss.
+- **Cable loss** (with VF for RG316/RG178, RG58/LMR-100, LMR-200/240/400) and **Loss / Gain** with a THRU calibration. Both are ported from [NanoVNA-DipStick](https://github.com/HamRadioDude/NanoVNA-DipStick) (GPL-3.0-or-later).
+- **Pigtail correction (PIG):** measure a pigtail or an SMA to U.FL adapter once, then measure the antenna as if it sat on the port. This also works for U.FL ELRS receiver antennas.
+- **Ukrainian** in one font size, to save flash.
+- **Fixes:** a crash on a NaN sweep, and a failed THRU step losing the port 1 calibration.
+- **Upgrade note:** range 3 is 2.00-4.20 GHz. Calibrate it again after flashing.
+
+Build: as below; the binary is `fw/mafiavna64.bin` (released as `belfpv_vna64.bin`).
+
+---
+
+# Original MafiaVNA64 README
+
 # MafiaVNA64
 
 Firmware for the **LiteVNA 64** made for quick FPV antenna checks. English by default, Ukrainian in Settings.

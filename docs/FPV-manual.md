@@ -1,0 +1,188 @@
+# BELFPV_VNA64: user manual
+
+**BELFPV_VNA64** is firmware for the **LiteVNA 64** (Zeenko ZN-406, HW 64-0.3.2). It is based on [MafiaVNA64](https://github.com/BUSHA/MafiaVNA64) by BUSHA, which runs on the AetherVNA core. FPV bands only: 868/915 MHz (ELRS), 1.2, 2.4, 3.3 and 5.8 GHz.
+
+> **Status:** the features marked *(new)* have been tested in a host simulator, not yet on the device. Flash at your own risk; see the warnings in the [README](../README.md).
+
+[Nederlands](FPV-handleiding.md) · [Українською](FPV-manual-uk.md)
+
+---
+
+## 1. Controls
+
+| Control | What it does |
+|---|---|
+| **Jog left / right** | Move through lists; on a measuring screen: previous / next range (or table) |
+| **Jog press** (hold right) | Open the selected item; on a measuring screen: **calibrate** |
+| **Hold left** | Back to the main menu |
+| **Soft keys** (bottom row) | Shown per screen, for example ▼ ▲, VF, PIG, CAL, MENU |
+| **Tap** | Menu items, soft keys, channel cells (trim target) |
+
+The **status bar** at the top shows the screen, the range or table, and the calibration:
+- **CAL OK:** calibrated;
+- **NO CAL:** not calibrated;
+- **CAL+PIG:** calibrated, with a pigtail being taken off (section 7).
+
+## 2. Main menu
+
+1. **Auto: find the band** *(new)*
+2. Antenna Check
+3. Range
+4. Channel table
+5. Cable loss
+6. Loss / Gain (PORT 2)
+7. Calibrate
+8. Settings
+9. AetherVNA (the full classic VNA interface)
+
+## 3. Ranges and calibration
+
+| Slot | Range | Channel tables in it |
+|---|---|---|
+| 0 | All frequencies (0-6300 MHz) | all |
+| 1 | 50-1000 MHz | ELRS 868, ELRS 915 *(new)* |
+| 2 | 1.00-2.00 GHz | 1.2 GHz |
+| 3 | 2.00-4.20 GHz | 2.4 GHz, 3.3 GHz |
+| 4 | 4.90-6.30 GHz | 5.8 GHz |
+| 5, 6 | custom | depends |
+
+- **Each range has its own calibration**, stored in its own flash slot. It comes back by itself when you choose the range.
+- **Calibrate** on the bare SMA port of PORT 1: **OPEN, SHORT, LOAD**, then optionally **THRU** (PORT 1 to PORT 2, needed only for Loss / Gain).
+- **Upgrading from upstream:** range 3 was 2.00-4.00 GHz in the original firmware and is 2.00-4.20 GHz here. Calibrate range 3 again after flashing.
+- **Wrong part:** if OPEN and SHORT read alike, the wizard refuses and asks you to **REDO OPEN**.
+
+## 4. Auto: find the band *(new)*
+
+Connect the antenna and choose **Auto**.
+
+1. Auto searches:
+   - **All frequencies** if it is calibrated (one coarse sweep);
+   - otherwise every calibrated FPV range in turn: 50-1000 MHz, 1-2, 2-4.2 and 4.9-6.3 GHz.
+2. The **deepest SWR dip under 3** picks the band. The range is set (and kept), and the **channel table** opens. If no table fits, **Antenna Check** opens instead.
+3. The top line shows what was found, for example `AUTO 5.8 GHz · DIP 5790 · ALSO 2410`. **ALSO** names a second dip under SWR 2 in another band (a dual-band antenna). The line disappears at your next key, tap or jog.
+
+Other outcomes:
+- **No dip found:** nothing under SWR 3. Check the antenna and the connector.
+- **Nothing calibrated:** calibrate All, or one FPV range.
+- **Dip at … MHz, calibrate … first:** found on All, but that band's own range is not calibrated. Press **CAL**; after calibrating, Auto searches again by itself.
+- **Cancel:** MENU or hold left. The range stays as it was.
+
+## 5. Antenna Check
+
+- **Best frequency** and its SWR: GOOD up to 1.5, OK up to 2.0, POOR above.
+- **WORKS:** the stretches where SWR stays at or under 2.
+- **Channel:** the channel nearest the dip.
+- **Z at best:** impedance, R + jX.
+- **Into the antenna** *(new)*: how much of the power goes into the antenna at the best frequency, e.g. `96 % · −0.18 dB`. This is not "radiated": with one port the VNA cannot see the antenna's own efficiency.
+- **Through the pigtail** *(new, with PIG on)*: the share that reaches the antenna through the pigtail (mismatch plus cable loss).
+- **Trim advice** (below).
+- **Graph** of the SWR over the range.
+
+Status messages:
+- **No antenna:** most of the sweep reflects everything. Check the connector and the range.
+- **Calibrate first:** this range has no calibration.
+
+## 6. Channel table
+
+| Table | Range | Channels |
+|---|---|---|
+| 5.8 GHz | 4.90-6.30 | A, B, E, F, R, L, X |
+| 3.3 GHz | 2.00-4.20 | 2870-4070, 40 MHz apart (CH 1-31) |
+| 2.4 GHz | 2.00-4.20 | 2200-2500, 20 MHz apart (CH 1-16) |
+| 1.2 GHz | 1.00-2.00 | 1080-1360 |
+| 868 MHz *(new)* | 50-1000 | ELRS EU, 863-870 |
+| 915 MHz *(new)* | 50-1000 | ELRS FCC, 904-925 |
+
+**Reading the table:**
+- Cells are coloured by SWR: green up to 1.5, yellow up to 2.0, red above.
+- **BEST CHANNEL** shows the channel, frequency, SWR and *(new)* the % into the antenna.
+- The 2nd and 3rd picks are framed. Each is at least 37 MHz (one Raceband step) from the picks before it, so they are real alternatives, not neighbours in the same dip.
+
+**Choosing the table:**
+- The table follows the range by itself.
+- On a range with several tables (2.00-4.20: 2.4 and 3.3; 50-1000: 868 and 915; All), the **SWR dip** picks the table.
+- The jog switches tables by hand only when the range leaves the choice open.
+
+**Trim advice** (for linear antennas: dipole, monopole/whip, ground plane; a biquad only roughly; up to 2.8 GHz):
+1. **Tap a channel** to make it the target. Tap it again to go back to the middle of the table.
+2. The advice reads **SHORTEN x.x %**, **LENGTHEN x.x %** or **ON TARGET** (within 0.3 %). Cut or add that share of the element length.
+3. Other messages:
+   - "No SWR dip": no dip under SWR 3;
+   - "Dip far from the target: other band?": more than 25 % off;
+   - SHORTEN or LENGTHEN without a %: the dip sits at the edge of the sweep.
+
+## 7. Cable loss and the pigtail (PIG) *(PIG is new)*
+
+### Measuring a cable
+1. Put the cable on PORT 1 with its **far end open** (or shorted). Choose **Cable loss**.
+2. The screen shows:
+   - **one-way loss** at the band's frequency, and the % of power that gets through;
+   - **OPEN END** or **SHORTED**;
+   - the loss across the range;
+   - the **length**, from the delay and the velocity factor. Press **VF** to step through RG316/RG178 (0.70), RG58/LMR-100 (0.66), LMR-200/240/400 (0.85) and electrical length (1.00). VF changes only the length shown.
+3. "Far end loaded" means an antenna or load is on the end, or the cable is very lossy: no valid reading.
+
+### PIG: measure the antenna *through* a pigtail
+A pigtail makes an antenna look **better** than it is: the reflected signal passes the cable twice and loses twice. PIG measures the pigtail once and then takes it off every reading.
+
+1. Calibrate the range on the bare SMA port, as usual.
+2. Put the pigtail (or an SMA to U.FL adapter) on PORT 1 with the **far end open**.
+3. On **Cable loss**, press **PIG**. The screen says "Pigtail on", and the status bar shows **CAL+PIG**.
+4. Connect the antenna to the far end. **Antenna Check**, the **channel table** and **Auto** now show **the antenna itself**: SWR, best frequency, Z and trim advice.
+5. To stop: press **PIG OFF** on Cable loss, or power off. The pigtail is **never kept** over power off.
+
+Rules and limits:
+- **Measure the pigtail on the same range as the antenna.** If the antenna's best frequency is more than 50 MHz outside it, Antenna Check shows "Pigtail measured on …" instead of a figure.
+- **What the model assumes:** a clean 50 Ω cable (delay, end phase, loss growing with √f). A worn or bad connector is not corrected.
+- **PIG refuses** a cable with a load on its end or over about 3 dB of loss ("Far end loaded, or over 3 dB loss"), and one whose phase is not a clean line ("Needs an open or shorted far end").
+- **More accurate, rarely practical:** calibrating at the far end itself needs a calibration kit for that connector. PIG is the quick field method.
+
+### U.FL receiver antennas (ELRS)
+- **Adapter:** you need an SMA-to-**U.FL jack** adapter (the socket type, as on a receiver board). Two U.FL plugs do not mate.
+- **Steps:**
+  1. Calibrate the range: 50-1000 MHz for 868/915, 2.00-4.20 GHz for 2.4.
+  2. Put the adapter on PORT 1 with the U.FL end open, then press **PIG** on Cable loss.
+  3. Click the antenna on and run **Auto** or **Antenna Check**.
+- **For 2.4 GHz ELRS:** on the 2.4 table, tap **2440** as the trim target.
+- **Hold it right:**
+  - keep the antenna 20-30 cm from hands, tables and metal;
+  - lay its coax straight. Dipoles without a balun carry current on the coax, so the way you hold it changes the reading. Measure twice, held differently.
+- **Adapter wear:** U.FL is rated for about 30 matings. Redo PIG now and then. Replace the adapter when the Cable loss reading gets ragged.
+
+## 8. Loss / Gain (PORT 1 → PORT 2)
+
+For attenuators, filters, cables with connectors on both ends, and amplifiers.
+
+1. **Calibrate with the THRU step:** after LOAD, join PORT 1 and PORT 2 with the cables you will measure with, and press MEASURE. From Loss / Gain, the **THRU** key opens the wizard right at that step.
+2. Put the device between the cables. The screen shows:
+   - the **mean** loss or gain, its spread, and min..max;
+   - a reading at each table's reference frequency: 5800, 1220, 3470, 2440, 868, 915 MHz;
+   - a graph.
+3. **Floor:** losses beyond the measured floor (10-60 dB) read "over … dB".
+4. "Needs the THRU step": this range has no THRU calibration yet.
+
+## 9. Settings
+
+- Language: English / Ukrainian.
+- Battery.
+- About.
+
+## 10. First checks after flashing
+
+1. Calibrate 4.90-6.30 GHz, and check that a good calibration kit is not refused.
+2. THRU, then a known 10/20/30 dB SMA attenuator on Loss / Gain.
+3. Measure a 5.8 GHz SMA antenna directly. Then measure it through a pigtail with PIG on: SWR within about 0.1 and the dip within about 10 MHz.
+4. Run Auto with a 5.8, a 2.4, a 1.2 GHz and an ELRS 868/915 antenna.
+5. Open the AetherVNA screen once.
+
+## Credits
+
+- **BELFPV_VNA64** is based on **[MafiaVNA64](https://github.com/BUSHA/MafiaVNA64)** by BUSHA, on the **AetherVNA** core.
+- **Cable loss and Loss / Gain:** ported from [NanoVNA-DipStick](https://github.com/HamRadioDude/NanoVNA-DipStick) (HamRadioDude and contributors, GPL-3.0-or-later), adapted to FPV bands.
+- **BELFPV_VNA64 adds:**
+  - automatic table choice, and the 3.3, 2.4 and ELRS tables;
+  - top-3 channels;
+  - trim advice;
+  - power into the antenna;
+  - pigtail correction;
+  - Auto.
