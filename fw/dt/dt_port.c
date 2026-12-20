@@ -300,7 +300,7 @@ static void find(res_t *R)
         float s = swr_at(i);
         if (isinf(s)) R->full++;
         if (s < R->swr) { R->swr = s; R->best = freq_at(i); }
-        if (s > SWR_OK) continue;
+        if (!(s <= SWR_OK)) continue;       /* NaN too: a dead reference path is no "works here" */
         int l = i, imin = i; float smin = s;
         while (i < n - 1 && swr_at(i + 1) <= SWR_OK) { i++; s = swr_at(i); if (s < smin) { smin = s; imin = i; } }
         if (smin < R->swr) { R->swr = smin; R->best = freq_at(imin); }
@@ -607,7 +607,7 @@ static void message(const char *big, const char *small)
 }
 static void channel_str(char *p, int row, int col, uint16_t mhz, float s, const char (*names)[2])
 {
-    p = add(p, names ? names[row] : "CH "); p = dt_fmt_uint(p, (uint32_t)col + 1);
+    p = add(p, names ? names[row] : "CH "); p = dt_fmt_uint(p, (uint32_t)(names ? col : row * 8 + col) + 1);   /* 2.4 / 3.3: CH 1-31 */
     p = add(p, " " MDOT " "); p = dt_fmt_uint(p, mhz);
     p = add(p, " " MDOT " "); swr_str(p, s);
 }
@@ -630,7 +630,13 @@ static uint32_t trim_target(int t)
 static int draw_trim(int y, uint32_t tgt, uint64_t dip_hz, float swr, int edge)
 {
     char b[48], *p; int dir = 0;
-    float dip = (float)dip_hz / (float)MHZ, pct = (dip - (float)tgt) / (float)tgt * 100.0f;
+    float dip = (float)dip_hz / (float)MHZ;
+    if (!edge) {                             /* between the points: the bottom of a parabola through the best and its two neighbours */
+        int k = (int)((dip_hz - sweep_cfg.start + step_hz() / 2) / step_hz());
+        float l = swr_at(k - 1), m = swr_at(k), r = swr_at(k + 1), d = l - 2.0f * m + r;
+        if (d > 1e-6f && d < 1e6f) { float o = 0.5f * (l - r) / d; if (o > 0.5f) o = 0.5f; if (o < -0.5f) o = -0.5f; dip += o * (float)step_hz() / (float)MHZ; }
+    }
+    float pct = (dip - (float)tgt) / (float)tgt * 100.0f;
     dt_text(14, y, &dt_font_small, C->muted, DT_LEFT, TR("ПІДРІЗКА (штир, диполь, GP; біквад приблизно)", "TRIM (whip, dipole, GP; biquad roughly)"));
     if (swr >= 3.0f) { dt_text(14, y + 16, &dt_font_body, C->para, DT_LEFT, TR("Немає провалу КСХ: порад немає.", "No SWR dip: no advice.")); return 36; }
     if (pct > 25.0f || pct < -25.0f) { dt_text(14, y + 16, &dt_font_body, C->para, DT_LEFT, TR("Провал далеко від цілі: інший діапазон?", "Dip far from the target: other band?")); return 36; }
@@ -653,7 +659,7 @@ static void draw_check(void)
     find(&R);
     /* No antenna when most of the sweep reflects everything and nothing dips under 10:1, not only when every
      * point does: one stray point under |G| 0.999 turned an open port into a full screen of nonsense */
-    if (2 * R.full > sweep_cfg.points && R.swr >= 10.0f) { message(TR("Антени не видно", "No antenna"), TR("КСХ дуже високий. Перевірте роз'єм і діапазон.", "SWR is very high. Check connector, range.")); return; }
+    if (isinf(R.swr) || (2 * R.full > sweep_cfg.points && R.swr >= 10.0f)) {   /* isinf: nothing measured at all (a NaN sweep) */ message(TR("Антени не видно", "No antenna"), TR("КСХ дуже високий. Перевірте роз'єм і діапазон.", "SWR is very high. Check connector, range.")); return; }
     hero(&R);
     dt_text(14, 131, &dt_font_small, C->muted, DT_LEFT, R.n ? TR("ДЕ ПРАЦЮЄ (КСХ до 2)", "WORKS (SWR up to 2)") : TR("НІДЕ НЕМАЄ КСХ до 2", "NOWHERE UNDER SWR 2"));
     int y = ROW_Y;
@@ -1020,7 +1026,10 @@ static void cal_do_measure(void)
     cal_warn = 0; cal_busy = 1; render();  /* show "measuring" first */
     int r = cal_measure(part[cal_step]);
     cal_busy = 0; dirty = 1;
-    if (r) return;                         /* no clock: stay on the step */
+    if (r) {                               /* no clock: stay on the step */
+        if (cal_step == 3) { cal_solve1(); if (had_t) cal_temp_set(tmv); }   /* cal_measure dropped the terms: port 1 back */
+        return;
+    }
     if (cal_step == 3) { cal_thru_done(tmv, had_t); return; }
     cal_warn = (uint8_t)part_check(cal_step);
     if (!cal_warn) cal_advance();

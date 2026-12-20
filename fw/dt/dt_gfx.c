@@ -171,6 +171,7 @@ static uint8_t next_code(const char **s) {
   return p[0];
 }
 
+#define TXT_PAD 2                       // a text primitive's box reaches this far above and below its line
 static const dt_font_t *font_for(const dt_font_t *f, uint8_t ch) {
   return ch < 0xA0 ? f : &dt_cyr_body;
 }
@@ -206,6 +207,7 @@ void dt_text(int x, int y, const dt_font_t *f, dt_color_t c, int align, const ch
   if (!p) return;
   // A font's height is in layout pixels; scaled glyphs can round a pixel or two past it
   p->x = x; p->y = DT_PX(y); p->w = w; p->h = DT_SCALE2 == 2 ? f->height : DT_PX(f->height) + 2;
+  p->y -= TXT_PAD; p->h += 2 * TXT_PAD;   // room for Cyrillic shifted onto a smaller font's baseline (Ї, Й, Ґ reach above it)
   p->u.t.f = f; p->u.t.s = s;
 }
 
@@ -293,7 +295,7 @@ static void draw_text(const dt_prim_t *p) {
     const dt_font_t *f = font_for(p->u.t.f, ch);
     const dt_glyph_t *g = glyph(f, ch);
     if (!g) continue;
-    draw_glyph(x + g->xo, p->y + g->yo + (f == p->u.t.f ? 0 : (int)p->u.t.f->ascent - (int)f->ascent), f, g, p->c);
+    draw_glyph(x + g->xo, p->y + TXT_PAD + g->yo + (f == p->u.t.f ? 0 : (int)p->u.t.f->ascent - (int)f->ascent), f, g, p->c);
     x += g->adv;
   }
 }
