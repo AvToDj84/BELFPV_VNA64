@@ -65,9 +65,14 @@ static const uint16_t ch24[2][8] = {
     { 2200, 2220, 2240, 2260, 2280, 2300, 2320, 2340 },
     { 2360, 2380, 2400, 2420, 2440, 2460, 2480, 2500 },
 };
+/* ELRS control links, MHz, on preset 1 (50-1000 MHz). One row each, 8 cells across the band ELRS hops in:
+ * EU 868 (863-870, 1 MHz apart) and FCC 915 (903.5-926.9, every 3 MHz). An RX or TX antenna is tuned to the
+ * band, not to one cell: the table shows how flat it is across the band, the trim advice where its dip is. */
+static const uint16_t ch868[1][8] = { { 863, 864, 865, 866, 867, 868, 869, 870 } };
+static const uint16_t ch915[1][8] = { { 904, 907, 910, 913, 916, 919, 922, 925 } };
 /* The channel tables. Which one is shown follows the chosen range (chan_auto). On a range that holds more
  * than one (2.00-4.20 GHz: 2.4 and 3.3; All frequencies: all) the antenna's SWR dip picks; on those and on a
- * range with none (50-1000 MHz) the jog steps through them by hand. */
+ * range with none the jog steps through them by hand. */
 typedef struct {
     const uint16_t (*t)[8]; uint8_t rows; const char (*names)[2];
     mhz_t span;                              /* the sweep of the table screen */
@@ -79,6 +84,8 @@ static const chan_tab_t chans[] = {
     { ch12, 1,    0,         { 1050, 1390 }, 2, "1.2 ГГц", "1.2 GHz" },
     { ch33, NB33, 0,         { 2830, 4110 }, 3, "3.3 ГГц", "3.3 GHz" },
     { ch24, 2,    0,         { 2160, 2540 }, 3, "2.4 ГГц", "2.4 GHz" },
+    { ch868, 1,   0,         {  850,  885 }, 1, "868 МГц", "868 MHz" },   /* ELRS EU */
+    { ch915, 1,   0,         {  890,  940 }, 1, "915 МГц", "915 MHz" },   /* ELRS FCC */
 };
 #define NCHAN ((int)(sizeof chans / sizeof chans[0]))
 
@@ -1160,11 +1167,11 @@ static void next_range(int d)                /* skips the custom ones not set */
 }
 /* ---------- one-press Auto: which FPV band is this antenna for? ----------
  * Sweeps "All frequencies" when it is calibrated (one coarse sweep, enough to find the band), else every
- * calibrated FPV preset (1.0-2.0, 2.0-4.2, 4.9-6.3 GHz) one after the other. The deepest dip under SWR 3
+ * calibrated FPV preset (50-1000 MHz, 1.0-2.0, 2.0-4.2, 4.9-6.3 GHz) one after the other. The deepest dip under SWR 3
  * picks the range, which is kept as if chosen by hand; its channel table opens, or Antenna Check when
  * no table fits. A second dip under SWR 2 in another band (a dual-band antenna) is named. Nothing changes
  * when Auto finds no dip or is cancelled. */
-#define AUTO_FPV 2                           /* the first FPV preset; 50-1000 MHz has no table yet */
+#define AUTO_FPV 1                           /* the first preset Auto searches: 50-1000 MHz (ELRS 868/915) */
 static uint8_t auto_list[NPRE], auto_n, auto_k, auto_orig, auto_also;
 static float auto_s[NPRE]; static uint16_t auto_f[NPRE];  /* per preset: the lowest SWR seen and its MHz */
 static void auto_next(void);

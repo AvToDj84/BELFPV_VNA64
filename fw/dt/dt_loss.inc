@@ -66,7 +66,7 @@ LOSS_SMALL static int loss_limit(void)
  * Not the middle of all its channels: the 5.8 GHz table runs from X (4990) to E (5945), and 5800 is where
  * A, B, F and R sit. 1.2 GHz: the middle of its 8 channels; 3.3 GHz: the middle of 2870-4070; 2.4 GHz: 2440, the middle of
  * the 2.4 GHz ISM band where most 2.4 video and links sit. 0: no row. */
-static const uint16_t loss_ref[NCHAN] = { 5800, 1220, 3470, 2440 };
+static const uint16_t loss_ref[NCHAN] = { 5800, 1220, 3470, 2440, 868, 915 };
 
 /* "-20.1 dB" / "+12.0 dB" / "over 60 dB" */
 LOSS_SMALL static char *db_str(char *p, float db, int lim)

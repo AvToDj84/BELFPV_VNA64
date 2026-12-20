@@ -193,7 +193,7 @@ static void draw_cable(void)
     fr[nr++] = lo;
     for (int i = 0; i < NCHAN; i++) {
         uint64_t f = (uint64_t)cab_band_mhz(i) * MHZ;
-        if (i == hb || !(fit >> i & 1) || f <= lo || f >= hi) continue;
+        if (i == hb || !(fit >> i & 1) || f <= lo || f >= hi || nr >= 4) continue;   /* at most 3 bands: room for the length */
         int k = nr++;
         while (k > 1 && fr[k - 1] > f) { fr[k] = fr[k - 1]; k--; }
         fr[k] = f;
