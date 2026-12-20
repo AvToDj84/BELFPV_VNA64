@@ -256,12 +256,49 @@ static int terms_at(int i, cpx e[6])
     return 1;
 }
 /* corrected reflection at point i; the raw ratio (and 0) when there is no calibration for it */
+/* The pigtail: a cable between PORT 1 and the antenna, taken on the Cable loss screen (pig_take in
+ * dt_cable.inc) and taken off every reflection the antenna screens read, so they show the antenna as
+ * if it sat on the port. A model, not the measured points (no RAM for those): the one-way delay, the
+ * phase of its open (or shorted) end at 0 Hz, and the one-way loss k * sqrt(f in GHz) dB, the conductor
+ * loss that dominates thin coax. Kept in RAM only: off at every start. */
+static struct { float tau_ns, phi0, k; uint16_t lo, hi; uint8_t on; } pig;
+static uint8_t pig_msg;                      /* the Cable screen's answer to its PIG key, until the next input */
+static int pig_here(void) { return pig.on && view != V_CABLE && view != V_LOSS; }
+static float pig_loss(float ghz) { return pig.k * sqrtf(ghz); }
+/* No powf, sinf, cosf: newlib's set errno, which links 1 KB of RAM (impure_data) we do not have, and 7 KB
+ * of flash. 10^(dB/10) by the exp series (|dB| stays under about 15 here: 12 terms are plenty), and
+ * sin/cos from a quadrant fold and short Taylor series (error under 1e-6). */
+static float db_ratio(float db)              /* 10^(db/10) */
+{
+    if (db < 0) return 1.0f / db_ratio(-db);  /* the series alternates for a negative argument: inaccurate */
+    float y = db * 0.23025851f, t = 1.0f, r = 1.0f;
+    for (int n = 1; n < 13; n++) { t *= y / (float)n; r += t; }
+    return r;
+}
+static cpx turn(float th)                    /* e^(j th) */
+{
+    th -= 6.28318531f * (float)(int)(th / 6.28318531f + (th >= 0 ? 0.5f : -0.5f));   /* to -pi..pi */
+    float sg = 1.0f;
+    if (th > 1.57079633f) { th = 3.14159265f - th; sg = -1.0f; }
+    else if (th < -1.57079633f) { th = -3.14159265f - th; sg = -1.0f; }
+    float x2 = th * th;
+    float sn = th * (1 - x2 / 6 * (1 - x2 / 20 * (1 - x2 / 42 * (1 - x2 / 72 * (1 - x2 / 110)))));
+    float cs = 1 - x2 / 2 * (1 - x2 / 12 * (1 - x2 / 30 * (1 - x2 / 56 * (1 - x2 / 90))));
+    return c_mk(sg * cs, sn);
+}
+static cpx pig_strip(cpx g, uint64_t f)      /* G at the antenna = G measured / (T^2): the round trip undone */
+{
+    float ghz = (float)(f / 1000) * 1e-6f, s = db_ratio(pig_loss(ghz));
+    g = c_mul(g, turn(4.0f * 3.14159265f * ghz * pig.tau_ns - pig.phi0));
+    return c_mk(g.re * s, g.im * s);
+}
 static int gamma_at(int i, cpx *g)
 {
     cpx m = pts[i].s11, e[6];
     *g = m;
     if (!terms_at(i, e)) return 0;
     *g = c_div(c_sub(m, e[0]), c_sub(c_mul(m, e[1]), e[2]));
+    if (pig_here()) *g = pig_strip(*g, freq_at(i));
     return 1;
 }
 
@@ -426,6 +463,7 @@ static void model(dt_model_t *M)
 {
     memset(M, 0, sizeof *M);
     M->theme = 0; M->battery = batt_shown; M->usb = (uint8_t)usb_linked(); M->cal = (int8_t)cal_ok(); M->sel = sel;
+    if (M->cal == 1 && live(view) && pig_here()) M->cal = 3;   /* CAL+PIG: the pigtail is taken off */
     const char *back = TR("НАЗАД", "BACK"), *menu = TR("МЕНЮ", "MENU"), *cal = TR("КАЛ", "CAL");
     dt_item_t *it = M->items; const char **k = M->keys;
     M->screen = DT_SCR_MENU;
@@ -511,8 +549,8 @@ static void model(dt_model_t *M)
         M->band = view == V_CHAN ? chan_name() : range_name(range_i);
         k[n++] = DT_KEY_DOWN; k[n++] = DT_KEY_UP;
         if (view == V_CHECK && range_i >= NPRE && range_i < NR) k[n++] = TR("ЗМІНИТИ", "EDIT");
-        if (view == V_CABLE) k[n++] = "VF";       /* velocity factor: dt_cable.inc */
-        k[n++] = view == V_LOSS && cal_ok() && !cal_thru() ? "THRU" : cal;   /* Loss / Gain: the wizard opens on THRU */
+        if (view == V_CABLE) { k[n++] = "VF"; k[n++] = pig.on ? TR("БЕЗ PIG", "PIG OFF") : "PIG"; }   /* dt_cable.inc; CAL: hold the jog right */
+        else k[n++] = view == V_LOSS && cal_ok() && !cal_thru() ? "THRU" : cal;   /* Loss / Gain: the wizard opens on THRU */
         k[n++] = menu;
         break; }
     }
@@ -708,6 +746,19 @@ static void draw_check(void)
     if (R.swr < 1e6f) {                      /* how much goes into the antenna at the best frequency */
         p = add(b, TR("В антену: ", "Into the antenna: ")); p = power_str(p, R.swr, 1); add(p, TR(" на найкращій", " at best"));
         txt(14, y + 2, &dt_font_body, swr_color(R.swr), DT_LEFT, b); y += 20;
+        if (pig_here()) {                    /* what the VTX gets into the antenna: the pigtail's loss too */
+            uint32_t mhz = (uint32_t)(R.best / MHZ);
+            if (mhz + 50 < pig.lo || mhz > pig.hi + 50u) {   /* the loss model is extrapolated beyond 50 MHz */
+                p = add(b, TR("Пігтейл виміряно на ", "Pigtail measured on ")); p = dt_fmt_uint(p, pig.lo); p = add(p, "-"); p = dt_fmt_uint(p, pig.hi); add(p, TR(" МГц", " MHz"));
+                txt(14, y + 2, &dt_font_body, C->warn, DT_LEFT, b);
+            } else {
+                float ghz = (float)(R.best / 1000) * 1e-6f, a = power_in(R.swr) * db_ratio(-pig_loss(ghz));
+                p = add(b, TR("Через пігтейл: ", "Through the pigtail: ")); p = dt_fmt_uint(p, (uint32_t)(a * 100.0f + 0.5f)); p = add(p, " %");
+                if (a > 0.001f) { p = add(p, " " MDOT " " MINUS); p = dt_fmt_fixed(p, -10.0f * log10f(a), 2); add(p, TR(" дБ", " dB")); }
+                txt(14, y + 2, &dt_font_body, C->muted, DT_LEFT, b);
+            }
+            y += 20;
+        }
     }
     {                                        /* trim advice: the table in this range up to 2.8 GHz nearest the dip */
         unsigned m = chan_fit(); uint32_t tg = 0, bd = UINT32_MAX, dm = (uint32_t)(R.best / MHZ);
@@ -1237,7 +1288,7 @@ static void open_item(void)
 
 void dt_jog(int dir, int held)
 {
-    auto_note = 0;
+    auto_note = 0; pig_msg = 0;
     if (view == V_AUTO) {                     /* hold right: CAL when the band is not calibrated; else back */
         if (!held) return;
         if (dir > 0 && auto_state == AUTO_NOCAL) cal_pick(); else auto_cancel();
@@ -1270,7 +1321,7 @@ static int key_at(int x)
 }
 static void key_press(int k)
 {
-    auto_note = 0;
+    auto_note = 0; pig_msg = 0;
     switch (view) {
     case V_AUTO:
         if (k == 0 && auto_state == AUTO_NOCAL) cal_pick(); else auto_cancel();
@@ -1285,6 +1336,7 @@ static void key_press(int k)
         return;
     case V_CABLE:
         if (k == 2) { cable_vf_next(); return; }
+        if (k == 3) { if (pig.on) { pig.on = 0; pig_msg = 4; } else pig_take(); dirty = 1; return; }
         if (k > 2) k--;
         /* fall through */
     case V_LOSS:
@@ -1301,7 +1353,7 @@ static void key_press(int k)
 
 void dt_tap(int lx, int ly)
 {
-    auto_note = 0; dirty = 1;
+    auto_note = 0; pig_msg = 0; dirty = 1;
     int x = DT_W - 1 - ly, y = lx;           /* inverse of flush() */
     if (y >= DT_KEYS_Y) {
         int k = key_at(x);

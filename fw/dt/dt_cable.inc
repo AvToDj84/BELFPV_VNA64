@@ -32,7 +32,7 @@ static void cable_vf_next(void) { cab_vf = (uint8_t)((cab_vf + 1) % NCOAX); dirt
 #define CAB_PI 3.14159265f
 #define CAB_C  299792458.0f
 enum { CAB_LOADED = 1, CAB_ALIAS = 2, CAB_SHORT = 4, CAB_ODD = 8 };   /* ODD: the phase is no straight line */
-typedef struct { float delay, mag, step; uint8_t flags; } cab_t;      /* delay: s, one way; step: Hz */
+typedef struct { float delay, mag, step, zero; uint8_t flags; } cab_t;   /* delay: s, one way; step: Hz; zero: the phase line at 0 Hz */
 
 static float cab_wrap(float a)
 {
@@ -89,6 +89,7 @@ static void cab_analyze(cab_t *c)
     c->delay = -b / (2 * CAB_PI * c->step) / 2;                     /* the round trip, halved */
     float fmid = (float)(sweep_cfg.start / 1000) * 1e3f + c->step * (float)(n - 1) * 0.5f;
     float e = cab_wrap(a - b * fmid / c->step);                     /* the line at 0 Hz */
+    c->zero = e;
     if (e > CAB_PI / 2 || e < -CAB_PI / 2) c->flags |= CAB_SHORT;
     if (c->mag < 0.3f) c->flags |= CAB_LOADED;                      /* most of it soaked up at the far end */
     if (maxstep > 0.75f * CAB_PI || c->delay < -50e-12f) c->flags |= CAB_ALIAS;
@@ -116,8 +117,35 @@ static uint32_t cab_band_mhz(int i)
     return (chans[i].span.lo + chans[i].span.hi) / 2u;
 }
 
+/* PIG: this cable becomes the pigtail the antenna screens take off (dt_port.c pig_strip). Only an open or
+ * shorted end gives a model; over 3 dB one way the antenna's own reflection drowns in the cable's. */
+static void pig_take(void)
+{
+    cab_t K;
+    cab_analyze(&K);
+    if (K.flags & CAB_LOADED) { pig_msg = 1; return; }      /* mean |G| under 0.3: a load, or over 2.6 dB one way */
+    if (K.flags & (CAB_ODD | CAB_ALIAS)) { pig_msg = 2; return; }
+    float sl = 0, sf = 0;
+    for (int i = 2; i < sweep_cfg.points - 2; i++) {        /* least squares for loss = k sqrt(f) */
+        float ghz = (float)(freq_at(i) / 1000) * 1e-6f;
+        sl += cab_loss(cab_gamma_f(freq_at(i))) * sqrtf(ghz); sf += ghz;
+    }
+    float k = sf > 0 ? sl / sf : 0, gmid = (float)((sweep_cfg.start + sweep_cfg.stop) / 2000) * 1e-6f;
+    if (k * sqrtf(gmid) > 3.0f) { pig_msg = 1; return; }
+    pig.tau_ns = K.delay * 1e9f; pig.k = k;
+    pig.phi0 = K.flags & CAB_SHORT ? cab_wrap(K.zero - CAB_PI) : K.zero;
+    pig.lo = (uint16_t)(sweep_cfg.start / MHZ); pig.hi = (uint16_t)(sweep_cfg.stop / MHZ);
+    pig.on = 1; pig_msg = 3;
+}
+
 static void cab_help(void)
 {
+    if (pig_msg) {                                   /* the PIG key's answer in place of the help */
+        static const char *const uk[] = { "Кінець навантажений або втрати понад 3 дБ.", "Потрібен відкритий або замкнений кінець.", "Пігтейл увімкнено: антена без кабелю.", "Пігтейл вимкнено." };
+        static const char *const en[] = { "Far end loaded, or over 3 dB loss.", "Needs an open or shorted far end.", "Pigtail on: Check and tables show the antenna.", "Pigtail off." };
+        dt_text(14, DT_KEYS_Y - 31, &dt_font_body, pig_msg < 3 ? C->warn : C->accent_text, DT_LEFT, TR(uk[pig_msg - 1], en[pig_msg - 1]));
+        return;
+    }
     dt_text(14, DT_KEYS_Y - 40, &dt_font_body, C->para, DT_LEFT, TR("Дальній кінець відкритий (або замкнений).", "Far end open (or shorted)."));
     dt_text(14, DT_KEYS_Y - 22, &dt_font_body, C->para, DT_LEFT, TR("Втрати = в один бік.", "Loss = one way."));
 }
