@@ -378,6 +378,10 @@ static void build_cal_step(const dt_model_t *m) {
     if (m->cal_warn == 4) {
       dt_text(60, y + 12, &dt_font_big, T->warn, DT_LEFT, TR("OPEN схожий на LOAD", "OPEN read like a LOAD"));
       msg = TR("Поставте OPEN на PORT 1.", "Put the OPEN back on PORT 1.");
+    } else if (m->cal_warn == 5) {                  // the OPEN and SHORT steps measured the same part
+      dt_text(60, y + 12, &dt_font_big, T->warn, DT_LEFT, TR("OPEN і SHORT однакові", "OPEN and SHORT match"));
+      msg = TR("Одна з деталей не та. Поставте OPEN і натисніть ПОВТОР OPEN.",           // two lines: three run over the frame
+               "One of them was the wrong part. Put the OPEN on PORT 1 and press REDO OPEN.");
     } else {
       p = cat(b, TR("Схоже на ", "Looks like "));
       p = cat(p, m->cal_warn == 1 ? "OPEN" : m->cal_warn == 2 ? "SHORT" : "LOAD");

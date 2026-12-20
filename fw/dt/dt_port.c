@@ -427,7 +427,8 @@ static void model(dt_model_t *M)
         M->screen = DT_SCR_CAL_STEP; M->cal_name = cal_name();
         M->cal_step = cal_step; M->cal_done_mask = cal_done; M->cal_warn = cal_warn; M->cal_busy = cal_busy;
         k[0] = back; k[1] = cal_warn ? TR("ПРОПУСТИТИ", "IGNORE") : TR("ВИМІРЯТИ", "MEASURE");
-        if (cal_warn) k[2] = TR("ЩЕ РАЗ", "AGAIN");
+        if (cal_warn == 5) k[1] = TR("ПОВТОР OPEN", "REDO OPEN");   /* no IGNORE: it would save a calibration that reads SWR 1 */
+        else if (cal_warn) k[2] = TR("ЩЕ РАЗ", "AGAIN");
         break;
     case V_CALDONE:
         M->title = TR("ВІДКАЛІБРОВАНО", "CALIBRATED");
@@ -819,7 +820,8 @@ static void cal_pick(void)
 }
 
 /* Is the part in this step clearly the wrong one? 0 no, else what it reads like
- * (1 open, 2 short). Compares raw readings with the steps already measured. */
+ * (1 open, 2 short). Compares raw readings with the steps already measured.
+ * (5, the OPEN and SHORT steps read alike, is found by cal_advance from the solved calibration.) */
 static int part_check(int step)
 {
     float os = 0, size = 0, lo = 0, ls = 0;
@@ -838,11 +840,21 @@ static int part_check(int step)
     if (step == 1) return os < 0.15f * size ? 1 : 0;
     return lo < 0.25f * os ? 1 : ls < 0.25f * os ? 2 : 0;
 }
+/* The solved source match |e11| is 1 or more on most points: the same part was on PORT 1 at the OPEN
+ * and SHORT steps (a real bridge keeps it well under 1, whatever the kit). The SHORT step warns, but
+ * IGNORE went on, and such a calibration reads every load near SWR 1.00. */
+static int open_short_alike(void)
+{
+    int bad = 0; cpx t[6];
+    for (int i = 0; i < sweep_cfg.points; i++) if (!cal_terms_get(i, t) && c_abs2(t[1]) >= 1.0f) bad++;
+    return 2 * bad > sweep_cfg.points;
+}
 static void cal_advance(void)
 {
     cal_warn = 0; cal_done |= 1u << cal_step; dirty = 1;
     if (cal_step < 2) { cal_step++; return; }
     if (cal_solve1()) { cal_step = cal_done = 0; return; }      /* unusable readings: start over */
+    if (open_short_alike()) { cal_reset(); cal_done &= 3; cal_warn = 5; return; }   /* nothing kept: REDO OPEN or BACK */
     saved_cfg = sweep_cfg;                 /* the VNA screen returns on the calibrated range */
     view = V_CALDONE; sel = 0; save_state = 0;
 }
@@ -858,10 +870,15 @@ static void cal_do_measure(void)
     cal_warn = (uint8_t)part_check(cal_step);
     if (!cal_warn) cal_advance();
 }
+static void cal_redo_open(void)               /* OPEN and SHORT read alike: start again from the OPEN */
+{
+    cal_step = cal_done = cal_warn = 0; dirty = 1;
+}
 static void cal_back(void)
 {
+    int out = cal_step == 0 || cal_warn == 5;  /* 5: the readings are gone, leave (the saved calibration comes back) */
     dirty = 1; cal_warn = 0;
-    if (cal_step == 0) { go(cal_from); return; }
+    if (out) { go(cal_from); return; }
     cal_step--; cal_done &= (uint8_t)~(1u << cal_step);
 }
 
@@ -941,8 +958,8 @@ static void open_item(void)
 void dt_jog(int dir, int held)
 {
     if (view == V_CAL) {
-        if (held) { if (dir > 0) cal_do_measure(); else cal_back(); }
-        else if (cal_warn && dir > 0) cal_advance();           /* IGNORE */
+        if (held) { if (dir < 0) cal_back(); else if (cal_warn == 5) cal_redo_open(); else cal_do_measure(); }
+        else if (cal_warn && cal_warn != 5 && dir > 0) cal_advance();   /* IGNORE */
     } else if (view == V_EDIT) {              /* turn: pick a key, hold right: press it, hold left: cancel */
         if (!held) { edit_key = (uint8_t)((edit_key + dir + 12) % 12); dirty = 1; }
         else if (dir > 0) edit_press(edit_key);
@@ -969,7 +986,7 @@ static void key_press(int k)
 {
     switch (view) {
     case V_CAL:
-        if (k == 0) cal_back(); else if (k == 1 && cal_warn) cal_advance(); else cal_do_measure();
+        if (k == 0) cal_back(); else if (cal_warn == 5) cal_redo_open(); else if (k == 1 && cal_warn) cal_advance(); else cal_do_measure();
         return;
     case V_EDIT: go(V_MENU); return;
     case V_ABOUT: go(V_SET); sel = 2; return;
