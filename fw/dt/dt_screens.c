@@ -51,6 +51,9 @@ char *dt_fmt_uint(char *p, uint32_t v) {
 
 char *dt_fmt_fixed(char *p, float v, int decimals) {
   if (v < 0) { *p++ = '-'; v = -v; }
+  // Cap the size: an infinite or huge value (a loss of an open, R and X near an open) would make the
+  // cast below undefined and the text longer than the buffers it goes into. Nothing shown needs more.
+  if (!(v < 99999.0f)) v = 99999.0f;               // (99999.99 would round up to 100000 in float; NaN too)
   uint32_t scale = 1;
   for (int i = 0; i < decimals; i++) scale *= 10;
   uint32_t n = (uint32_t)(v * scale + 0.5f);
