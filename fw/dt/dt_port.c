@@ -482,8 +482,8 @@ static void model(dt_model_t *M)
         it[0].label = TR("Перевірка антени", "Antenna Check");
         it[1].label = TR("Діапазон", "Range");                  it[1].value = range_name(range_i);
         it[2].label = TR("Таблиця каналів", "Channel table");                 it[2].value = chan_name();
-        it[3].label = TR("Втрати кабелю", "Cable loss");
-        it[4].label = TR("Втрати / підсилення", "Loss / Gain");      it[4].value = "PORT 2";
+        it[3].label = TR("Втрати кабелю", "Cable loss");            it[3].value = "PORT 1 " MDOT " S11";
+        it[4].label = TR("Втрати / підсилення", "Loss / Gain");      it[4].value = "PORT 2 " MDOT " S21";
         it[5].label = TR("Калібрування", "Calibrate");          it[5].value = M->cal ? TR("готово", "done") : TR("потрібно", "needed");
         it[6].label = TR("Налаштування", "Settings");
         it[7].label = "AetherVNA";
