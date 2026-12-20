@@ -100,6 +100,7 @@ static uint8_t save_state, usb_was;             /* 0 not saved, 1 saved, 2 faile
 static uint8_t saved_slot;                      /* the slot the last save went to */
 static char saved_buf[40];                     /* "saved, slot N" (Ukrainian: 2 bytes a letter) */
 static uint8_t cal_step, cal_done, cal_warn, cal_busy, cal_from, cal_slot;
+static uint16_t cal_sb_lo, cal_sb_hi;       /* cal_warn 6: the points where OPEN and SHORT read alike */
 enum { AUTO_SCAN = 1, AUTO_NODIP, AUTO_NOCAL, AUTO_NONE };
 static uint8_t auto_state, auto_note;   /* auto_note: the screen Auto opened shows what it found, until the next input */
 static void auto_start(void); static void auto_sweep_done(void); static void auto_cancel(void);
@@ -550,6 +551,20 @@ static void model(dt_model_t *M)
         }
         k[0] = back; k[1] = cal_warn ? TR("ІГНОРУВАТИ", "IGNORE") : TR("ВИМІРЯТИ", "MEASURE");
         if (cal_warn == 5) k[1] = TR("ПОВТОР OPEN", "REDO OPEN");   /* no IGNORE: it would save a calibration that reads SWR 1 */
+        else if (cal_warn == 6) {            /* the title: where OPEN and SHORT read alike */
+            static char sb[48];                  /* UK "SHORT збій 5.6-5.9 ГГц": Cyrillic is 2 bytes each */
+            char *p = add(sb, "SHORT ");
+            p = add(p, cal_sb_hi + 1 >= sweep_cfg.points ? TR("збій > ", "bad > ") : TR("збій ", "bad "));
+            for (int j = 0; j < 2; j++) {
+                if (j && cal_sb_hi + 1 >= sweep_cfg.points) break;
+                if (j) p = add(p, "-");
+                uint32_t mhz = (uint32_t)(freq_at(j ? cal_sb_hi : cal_sb_lo) / MHZ);
+                p = mhz >= 1000 ? dt_fmt_fixed(p, (float)mhz / 1000.0f, 1) : dt_fmt_uint(p, mhz);   /* one decimal: the title fits */
+                if (j || cal_sb_hi + 1 >= sweep_cfg.points) add(p, mhz >= 1000 ? TR(" ГГц", " GHz") : TR(" МГц", " MHz"));
+            }
+            M->note = sb;
+            k[2] = TR("ПОВТОР SHORT", "REDO SHORT");
+        }
         else if (cal_warn) k[2] = TR("ЩЕ РАЗ", "AGAIN");
         break;
     case V_CALDONE:
@@ -1095,6 +1110,18 @@ static int open_short_alike(void)
     for (int i = 0; i < sweep_cfg.points; i++) if (!cal_terms_get(i, t) && c_abs2(t[1]) >= 1.0f) bad++;
     return 2 * bad > sweep_cfg.points;
 }
+/* OPEN and SHORT read alike on part of the range only (a SHORT whose pin no longer makes contact at
+ * 5-6 GHz): the solved |e11| is 0.6 or more there. This LiteVNA's bridge gives 0.3-0.4 with good parts;
+ * a SHORT that drifts away from 180 deg gives 0.7 and up. 1: at 3 or more points, cal_sb_lo..hi set. */
+static int short_bad(void)
+{
+    int lo = -1, hi = 0, n = 0; cpx t[6];
+    for (int i = 0; i < sweep_cfg.points; i++)
+        if (!cal_terms_get(i, t) && c_abs2(t[1]) >= 0.36f) { if (lo < 0) lo = i; hi = i; n++; }
+    if (n < 3) return 0;
+    cal_sb_lo = (uint16_t)lo; cal_sb_hi = (uint16_t)hi;
+    return 1;
+}
 static void cal_finish(void)
 {
     saved_cfg = sweep_cfg;                 /* the VNA screen returns on the calibrated range */
@@ -1107,6 +1134,7 @@ static void cal_advance(void)
     if (cal_step == 2) {
         if (cal_solve1()) { cal_step = cal_done = 0; return; }  /* unusable readings: start over */
         if (open_short_alike()) { cal_reset(); cal_done = 0; cal_warn = 5; return; }   /* nothing kept: REDO OPEN or BACK */
+        if (short_bad()) { cal_warn = 6; return; }   /* kept and in use: IGNORE goes on, REDO SHORT measures it again */
         cal_step = 3; return;              /* port 1 is done and in use; THRU is offered */
     }
     cal_finish();
@@ -1157,12 +1185,17 @@ static void cal_do_measure(void)
     cal_warn = (uint8_t)part_check(cal_step);
     if (!cal_warn) cal_advance();
 }
+static void cal_redo_short(void)              /* 6: OPEN and SHORT alike on part of the range */
+{
+    cal_step = 1; cal_done = 1; cal_warn = 0; dirty = 1;
+}
 static void cal_redo_open(void)               /* OPEN and SHORT read alike: start again from the OPEN */
 {
     cal_step = cal_done = cal_warn = 0; dirty = 1;
 }
 static void cal_back(void)
 {
+    if (cal_warn == 6) { cal_redo_short(); return; }
     int out = cal_step == 0 || cal_warn == 5;  /* 5: the readings are gone, leave (the saved calibration comes back) */
     dirty = 1; cal_warn = 0;
     if (cal_step == 3) { if (cal_thru_only) go(cal_from); else cal_finish(); return; }   /* BACK / SKIP: port 1 only */
@@ -1337,7 +1370,8 @@ void dt_jog(int dir, int held)
         return;
     }
     if (view == V_CAL) {
-        if (held) { if (dir < 0) cal_back(); else if (cal_warn == 5) cal_redo_open(); else cal_do_measure(); }
+        if (held) { if (dir < 0) cal_back(); else if (cal_warn == 5) cal_redo_open(); else if (cal_warn == 6) cal_redo_short(); else cal_do_measure(); }
+        else if (cal_warn == 6 && dir > 0) { cal_warn = 0; cal_step = 3; dirty = 1; }   /* IGNORE: keep it, THRU is offered */
         else if (cal_warn && cal_warn != 5 && dir > 0 && cal_step < 3) cal_advance();   /* IGNORE (never on THRU, never on 5) */
     } else if (view == V_EDIT) {              /* turn: pick a key, hold right: press it, hold left: cancel */
         if (!held) { edit_key = (uint8_t)((edit_key + dir + 12) % 12); dirty = 1; }
@@ -1369,7 +1403,9 @@ static void key_press(int k)
         if (k == 0 && auto_state == AUTO_NOCAL) cal_pick(); else auto_cancel();
         return;
     case V_CAL:
-        if (k == 0) cal_back(); else if (cal_warn == 5) cal_redo_open(); else if (k == 1 && cal_warn && cal_step < 3) cal_advance(); else cal_do_measure();
+        if (k == 0) cal_back(); else if (cal_warn == 5) cal_redo_open();
+        else if (cal_warn == 6) { if (k == 1) { cal_warn = 0; cal_step = 3; dirty = 1; } else cal_redo_short(); }
+        else if (k == 1 && cal_warn && cal_step < 3) cal_advance(); else cal_do_measure();
         return;
     case V_EDIT: go(V_MENU); return;
     case V_ABOUT: go(V_SET); sel = 2; return;

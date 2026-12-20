@@ -424,6 +424,10 @@ static void build_cal_step(const dt_model_t *m) {
       dt_text(60, y + 12, &dt_font_big, T->warn, DT_LEFT, TR("OPEN і SHORT однакові", "OPEN and SHORT match"));
       msg = TR("Одна з деталей не та. Поставте OPEN і натисніть ПОВТОР OPEN.",           // two lines: three run over the frame
                "One of them was the wrong part. Put the OPEN on PORT 1 and press REDO OPEN.");
+    } else if (m->cal_warn == 6) {                  // OPEN and SHORT alike on part of the range: m->note says where
+      dt_text(60, y + 12, &dt_font_big, T->warn, DT_LEFT, m->note);
+      msg = TR("Там OPEN і SHORT однакові. Затягніть SHORT, перевірте штир.",
+               "OPEN and SHORT read alike there. Tighten the SHORT, check its pin.");
     } else {
       p = cat(b, TR("Схоже на ", "Looks like "));
       p = cat(p, m->cal_warn == 1 ? "OPEN" : m->cal_warn == 2 ? "SHORT" : "LOAD");
