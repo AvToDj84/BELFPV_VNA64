@@ -450,11 +450,12 @@ static void model(dt_model_t *M)
     default: {                               /* the live screens: no list, only status bar and keys */
         int n = 0;
         M->screen = DT_SCR_LIST;
-        M->title = view == V_CHAN ? TR("ТАБЛИЦЯ КАНАЛІВ", "CHANNEL TABLE") : view == V_CABLE ? TR("ВТРАТИ КАБЕЛЮ", "CABLE LOSS")
+        M->title = view == V_CHAN ? TR("ТАБЛИЦЯ КАНАЛІВ", "CHANNEL TABLE") : view == V_CABLE ? TR("КАБЕЛЬ", "CABLE LOSS")
                  : view == V_LOSS ? TR("ВТРАТИ / ПІДСИЛЕННЯ", "LOSS / GAIN") : TR("АНТЕНА", "ANTENNA");
         M->band = view == V_CHAN ? chan_name() : range_name(range_i);
         k[n++] = DT_KEY_DOWN; k[n++] = DT_KEY_UP;
         if (view == V_CHECK && range_i >= NPRE && range_i < NR) k[n++] = TR("ЗМІНИТИ", "EDIT");
+        if (view == V_CABLE) k[n++] = "VF";       /* velocity factor: dt_cable.inc */
         k[n++] = cal; k[n++] = menu;
         break; }
     }
@@ -976,7 +977,11 @@ static void key_press(int k)
     case V_CHAN:
         if (k < 2) chan_step(k ? 1 : -1); else if (k == 2) cal_pick(); else go(V_MENU);
         return;
-    case V_CABLE: case V_LOSS:
+    case V_CABLE:
+        if (k == 2) { cable_vf_next(); return; }
+        if (k > 2) k--;
+        /* fall through */
+    case V_LOSS:
         if (k < 2) next_range(k ? 1 : -1); else if (k == 2) cal_pick(); else go(V_MENU);
         return;
     case V_CHECK:
