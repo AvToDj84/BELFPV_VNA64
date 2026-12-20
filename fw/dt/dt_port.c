@@ -36,6 +36,7 @@ static const mhz_t preset[] = { { 0, 6300 }, { 50, 1000 }, { 1000, 2000 }, { 200
 #define NR (NPRE + NCUST)
 static mhz_t custom[NCUST], edit;
 static uint8_t range_i, edit_i, edit_field, chan_i, edit_key, edit_fresh, edit_bad;
+static uint16_t trim_tgt;                    /* trim advice: the channel tapped in the table, MHz; 0: the table's middle */
 
 /* video channels, MHz: the common 5.8 GHz table and the usual 1.2 GHz set */
 #define NB58 7
@@ -611,6 +612,39 @@ static void channel_str(char *p, int row, int col, uint16_t mhz, float s, const 
     p = add(p, " " MDOT " "); swr_str(p, s);
 }
 
+/* ---------- trim advice ----------
+ * For a linear antenna (whip, dipole, ground plane; a biquad roughly) the dip frequency goes as 1 / the
+ * element length, so a dip x % under the target means the element is x % too long (DipStick's hint, aimed
+ * at a channel instead of the middle of a range). Only up to 2.8 GHz: higher up the cut is a fraction of a
+ * millimetre and the FPV antennas there (clover, pagoda, patch) are tuned by bending, not by length. */
+#define TRIM_MAX_MHZ 2800
+/* the target in table t, MHz: the tapped channel when it is in t, else t's middle; 0 above 2.8 GHz */
+static uint32_t trim_target(int t)
+{
+    const chan_tab_t *T = &chans[t];
+    uint32_t f = trim_tgt >= T->span.lo && trim_tgt <= T->span.hi ? trim_tgt : (uint32_t)(T->span.lo + T->span.hi) / 2;
+    return f <= TRIM_MAX_MHZ ? f : 0;
+}
+/* the advice for a dip at dip_hz (best SWR swr) in the sweep on screen: one line at y, the detail under it.
+ * edge: the dip is the first (-1) or last (1) point or two, so it may lie past the sweep. Returns the height. */
+static int draw_trim(int y, uint32_t tgt, uint64_t dip_hz, float swr, int edge)
+{
+    char b[48], *p; int dir = 0;
+    float dip = (float)dip_hz / (float)MHZ, pct = (dip - (float)tgt) / (float)tgt * 100.0f;
+    dt_text(14, y, &dt_font_small, C->muted, DT_LEFT, TR("ПІДРІЗКА (штир, диполь, GP; біквад приблизно)", "TRIM (whip, dipole, GP; biquad roughly)"));
+    if (swr >= 3.0f) { dt_text(14, y + 16, &dt_font_body, C->para, DT_LEFT, TR("Немає провалу КСХ: порад немає.", "No SWR dip: no advice.")); return 36; }
+    if (pct > 25.0f || pct < -25.0f) { dt_text(14, y + 16, &dt_font_body, C->para, DT_LEFT, TR("Провал далеко від цілі: інший діапазон?", "Dip far from the target: other band?")); return 36; }
+    if (edge) { p = add(b, edge < 0 ? TR("КОРОТШЕ", "SHORTEN") : TR("ДОВШЕ", "LENGTHEN")); dir = edge; }
+    else if (pct > -0.3f && pct < 0.3f) add(b, TR("В ЦІЛІ", "ON TARGET"));
+    else { dir = pct < 0 ? -1 : 1; p = add(b, dir < 0 ? TR("КОРОТШЕ на ", "SHORTEN ") : TR("ДОВШЕ на ", "LENGTHEN "));
+           p = dt_fmt_fixed(p, pct < 0 ? -pct : pct, 1); add(p, " %"); }
+    txt(14, y + 15, &dt_font_big, dir ? C->accent_text : C->good, DT_LEFT, b);
+    p = add(b, TR("ціль ", "target ")); p = dt_fmt_uint(p, tgt); p = add(p, " " MDOT " ");
+    p = add(p, edge ? TR("провал за краєм", "dip past the edge") : TR("провал ", "dip ")); if (!edge) { p = dt_fmt_uint(p, (uint32_t)(dip + 0.5f)); add(p, TR(" МГц", " MHz")); }
+    txt(14, y + 41, &dt_font_small, C->muted, DT_LEFT, b);
+    return 58;
+}
+
 #define ROW_Y 150
 #define ROW_H 30
 static void draw_check(void)
@@ -646,6 +680,18 @@ static void draw_check(void)
         p = add(b, TR("Z на найкращій: ", "Z at best: "));
         p = dt_fmt_fixed(p, r, 1); p = add(p, x < 0 ? " " MINUS " j" : " + j"); p = dt_fmt_fixed(p, x < 0 ? -x : x, 1); add(p, " " OHM);
         txt(14, y + 4, &dt_font_body, C->muted, DT_LEFT, b); y += 22;
+    }
+    {                                        /* trim advice: the table in this range up to 2.8 GHz nearest the dip */
+        unsigned m = chan_fit(); uint32_t tg = 0, bd = UINT32_MAX, dm = (uint32_t)(R.best / MHZ);
+        for (int i = 0; i < NCHAN; i++) {
+            uint32_t t = m >> i & 1 ? trim_target(i) : 0, e;
+            if (!t) continue;
+            e = dm < chans[i].span.lo ? chans[i].span.lo - dm : dm > chans[i].span.hi ? dm - chans[i].span.hi : 0;
+            if (e < bd) { bd = e; tg = t; }
+        }
+        int k = (int)((R.best - sweep_cfg.start + step_hz() / 2) / step_hz());
+        float pc = tg ? ((float)dm - (float)tg) / (float)tg : 1.0f;   /* a dip far off (another band on All): no advice here */
+        if (tg && pc < 0.25f && pc > -0.25f && y + 4 + 58 + 70 <= DT_KEYS_Y) y += 4 + draw_trim(y + 4, tg, R.best, R.swr, k < 2 ? -1 : k > sweep_cfg.points - 3 ? 1 : 0);
     }
     graph(&R, y + 8, DT_KEYS_Y - 22 - (y + 8));
 }
@@ -695,6 +741,7 @@ static void draw_chan(void)
             dt_rect(x, y, 35, 42, v >= 0 && v <= SWR_OK ? fill : C->panel);
             dt_rect(x, y + 38, 35, 4, fill);
             if (t[r][c] == best) dt_frame(x, y, 35, 42, 2, C->strong);
+            if (t[r][c] == trim_tgt && trim_target(chan_i) == trim_tgt) dt_rect(x, y - 3, 35, 2, C->accent_text);   /* the trim target */
             else for (int i = 1; i < np; i++) if (t[r][c] == P[i].f) dt_frame(x, y, 35, 42, 1, C->strong);
             dt_color_t ink = v >= 0 && v <= SWR_OK ? C->bg : C->muted;
             dt_fmt_uint(b, t[r][c]); txt(x + 18, y + 4, &dt_font_small, ink, DT_CENTER, b);
@@ -710,6 +757,13 @@ static void draw_chan(void)
     if (np > 1) y += 20;
     if (y + 17 <= DT_KEYS_Y)
         dt_text(14, y, &dt_font_body, C->para, DT_LEFT, TR("Зелений: КСХ до 1.5. Жовтий: до 2.", "Green: SWR to 1.5. Yellow: to 2."));
+    uint32_t tg = trim_target(chan_i);
+    if (tg && y + 26 + 58 + 17 <= DT_KEYS_Y) {   /* the dip of this sweep; tap a channel to aim at it */
+        int n = sweep_cfg.points, k = 0; float bs = INFINITY;
+        for (int i = 0; i < n; i++) { float v = swr_at(i); if (v >= 1.0f && v < bs) { bs = v; k = i; } }
+        y += 26 + draw_trim(y + 26, tg, sweep_cfg.start + (uint64_t)k * step_hz(), bs, k < 2 ? -1 : k > n - 3 ? 1 : 0);
+        dt_text(14, y, &dt_font_small, C->muted, DT_LEFT, TR("Торкніться каналу, щоб зробити його ціллю.", "Tap a channel to make it the target."));
+    }
 }
 
 /* Cable loss (PORT 1, far end open) and Loss / Gain (PORT 1 to PORT 2): each in its own file */
@@ -1124,6 +1178,14 @@ void dt_tap(int lx, int ly)
         if (y >= FIELD_Y && y < FIELD_Y + 2 * FIELD_H) edit_select((y - FIELD_Y) / FIELD_H);
         else if (y >= PAD_Y && y < PAD_Y + 4 * PAD_H && x >= PAD_X && x < PAD_X + 3 * PAD_W) {
             edit_key = (uint8_t)((y - PAD_Y) / PAD_H * 3 + (x - PAD_X) / PAD_W); edit_press(edit_key);
+        }
+        return;
+    }
+    if (view == V_CHAN) {                    /* a tapped channel becomes the trim target; again: the middle */
+        const chan_tab_t *T = &chans[chan_i];
+        int r = (y - 98) / 46, c = (x - 24) / 37;
+        if (y >= 98 && x >= 24 && r < T->rows && c < 8 && T->t[r][c] && T->t[r][c] <= TRIM_MAX_MHZ) {
+            trim_tgt = trim_tgt == T->t[r][c] ? 0 : T->t[r][c]; dirty = 1;
         }
         return;
     }

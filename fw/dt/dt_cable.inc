@@ -16,13 +16,13 @@
  *    sweep cannot see that, so the screen gives the longest cable the range can follow. */
 
 #pragma GCC push_options
-#pragma GCC optimize ("Os")                  /* flash is tight (the image must stay under 256 KB) and this is not hot */
+#pragma GCC optimize ("Os")                  /* flash is tight (the image must end by 0x08040000: 240 KB) and this is not hot */
 
 /* velocity factors of the usual FPV coax: the VF key steps through them; not saved */
 static const struct { uint8_t vf; const char *uk, *en; } cab_coax[] = {
     { 70,  "RG316, RG178, напівжорсткий", "RG316, RG178, semi-rigid" },
     { 66,  "RG58, LMR-100",               "RG58, LMR-100" },
-    { 84,  "LMR-200, LMR-240",            "LMR-200, LMR-240" },
+    { 85,  "LMR-200, LMR-240, LMR-400",   "LMR-200, LMR-240, LMR-400" },
     { 100, "електрична довжина",          "electrical length" },
 };
 #define NCOAX ((int)(sizeof cab_coax / sizeof cab_coax[0]))
