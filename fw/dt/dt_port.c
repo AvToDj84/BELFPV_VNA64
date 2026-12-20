@@ -91,6 +91,7 @@ static uint8_t save_state, usb_was;             /* 0 not saved, 1 saved, 2 faile
 static uint8_t saved_slot;                      /* the slot the last save went to */
 static char saved_buf[40];                     /* "saved, slot N" (Ukrainian: 2 bytes a letter) */
 static uint8_t cal_step, cal_done, cal_warn, cal_busy, cal_from, cal_slot;
+static uint8_t cal_thru_only;                  /* the wizard opened on the THRU step, for the port 1 calibration in memory */
 static uint8_t active, view, sel, have, dirty;
 static uint32_t seen;
 static sweep_cfg_t saved_cfg;
@@ -120,6 +121,10 @@ static void batt_tick(void)
 }
 static void render(void);
 static int cal_covers(uint64_t lo, uint64_t hi);
+/* Loss / Gain: the calibration in memory has the THRU step, so S21 is corrected too. Open, short, load and
+ * thru are solved the full way (cal_solve) by store_recall and by the wizard; the port 1 terms come out the
+ * same as cal_solve1's (vna.c solve_terms: e00, e11, de first, the port 2 terms after). */
+static int cal_thru(void) { return (cal_have & 15) == 15; }
 static int slot_for(uint64_t lo, uint64_t hi, int own);
 static void ensure_cal(uint64_t lo, uint64_t hi, int n, int own);
 static char *add(char *p, const char *s) { while (*s) *p++ = *s++; *p = 0; return p; }
@@ -229,12 +234,10 @@ static void stop_dt(void)
 /* ---------- corrected reflection ---------- */
 static cpx lerp(cpx a, cpx b, float t) { return c_mk(a.re + (b.re - a.re) * t, a.im + (b.im - a.im) * t); }
 static uint64_t freq_at(int i) { return sweep_cfg.start + (sweep_cfg.stop - sweep_cfg.start) * (uint64_t)i / (sweep_cfg.points - 1); }
-/* AetherVNA's error terms, interpolated from the calibration's grid to f.
- * Returns 0 (and the raw ratio) when there is no calibration for f. */
-static int gamma_at(int i, cpx *g)
+/* AetherVNA's error terms (e00, e11, de, e30, e22, e10e32), interpolated from the calibration's grid to point i.
+ * Returns 0 when there is no calibration for its frequency. Shared by S11 (gamma_at) and S21 (dt_loss.inc). */
+static int terms_at(int i, cpx e[6])
 {
-    cpx m = pts[i].s11;
-    *g = m;
     uint64_t cs, ce; int cn;
     uint64_t f = freq_at(i);
     if (cal_range(&cs, &ce, &cn) || cn < 2 || f < cs || f > ce) return 0;
@@ -244,8 +247,16 @@ static int gamma_at(int i, cpx *g)
     cpx a[6], b[6];
     if (cal_terms_get(k, a) || cal_terms_get(k + 1, b)) return 0;
     float t = pos - (float)k;
-    cpx e00 = lerp(a[0], b[0], t), e11 = lerp(a[1], b[1], t), de = lerp(a[2], b[2], t);
-    *g = c_div(c_sub(m, e00), c_sub(c_mul(m, e11), de));
+    for (int j = 0; j < 6; j++) e[j] = lerp(a[j], b[j], t);
+    return 1;
+}
+/* corrected reflection at point i; the raw ratio (and 0) when there is no calibration for it */
+static int gamma_at(int i, cpx *g)
+{
+    cpx m = pts[i].s11, e[6];
+    *g = m;
+    if (!terms_at(i, e)) return 0;
+    *g = c_div(c_sub(m, e[0]), c_sub(c_mul(m, e[1]), e[2]));
     return 1;
 }
 
@@ -337,7 +348,7 @@ static int slot_for(uint64_t lo, uint64_t hi, int own)
     for (int n = 0; n < NSLOT; n++) {
         uint64_t cs, ce; int cn; uint8_t have;
         if (store_slot_info(n, &cs, &ce, &cn, &have) || (have & 7) != 7 || !span_ok(cs, ce, cn, lo, hi)) continue;
-        int s = 2 * (cs == lo && ce == hi) + (n == own);
+        int s = 4 * (view == V_LOSS && (have & 15) == 15) + 2 * (cs == lo && ce == hi) + (n == own);   /* Loss / Gain: one with THRU first */
         if (s > score) { best = n; score = s; }
     }
     return best;
@@ -346,9 +357,14 @@ static int slot_for(uint64_t lo, uint64_t hi, int own)
  * also brings back that calibration's own sweep, so the sweep the view wants is set again. */
 static void ensure_cal(uint64_t lo, uint64_t hi, int n, int own)
 {
-    if (cal_covers(lo, hi)) return;
+    if (cal_covers(lo, hi) && (view != V_LOSS || cal_thru())) return;
     int s = slot_for(lo, hi, own);
-    if (s < 0 || store_recall(s) < 0) return;
+    if (s < 0) return;
+    if (cal_covers(lo, hi)) {                /* Loss / Gain: swap the one in memory only for one with the THRU step */
+        uint64_t cs, ce; int cn; uint8_t h;
+        if (store_slot_info(s, &cs, &ce, &cn, &h) || (h & 15) != 15) return;
+    }
+    if (store_recall(s) < 0) return;
     set_sweep(lo, hi, n);
 }
 static int cal_ok(void)
@@ -452,6 +468,11 @@ static void model(dt_model_t *M)
     case V_CAL:
         M->screen = DT_SCR_CAL_STEP; M->cal_name = cal_name();
         M->cal_step = cal_step; M->cal_done_mask = cal_done; M->cal_warn = cal_warn; M->cal_busy = cal_busy;
+        M->cal_thru = cal_step == 3;
+        if (cal_step == 3) {                 /* THRU: optional; no IGNORE, a THRU that hears nothing is never kept */
+            k[0] = cal_thru_only ? back : TR("ПРОПУСТИТИ", "SKIP"); k[1] = TR("ВИМІРЯТИ", "MEASURE");
+            break;
+        }
         k[0] = back; k[1] = cal_warn ? TR("ПРОПУСТИТИ", "IGNORE") : TR("ВИМІРЯТИ", "MEASURE");
         if (cal_warn == 5) k[1] = TR("ПОВТОР OPEN", "REDO OPEN");   /* no IGNORE: it would save a calibration that reads SWR 1 */
         else if (cal_warn) k[2] = TR("ЩЕ РАЗ", "AGAIN");
@@ -478,12 +499,13 @@ static void model(dt_model_t *M)
         int n = 0;
         M->screen = DT_SCR_LIST;
         M->title = view == V_CHAN ? TR("ТАБЛИЦЯ КАНАЛІВ", "CHANNEL TABLE") : view == V_CABLE ? TR("КАБЕЛЬ", "CABLE LOSS")
-                 : view == V_LOSS ? TR("ВТРАТИ / ПІДСИЛЕННЯ", "LOSS / GAIN") : TR("АНТЕНА", "ANTENNA");
+                 : view == V_LOSS ? TR("ВТРАТИ S21", "LOSS / GAIN") : TR("АНТЕНА", "ANTENNA");   /* Ukrainian titles fit beside the widest range */
         M->band = view == V_CHAN ? chan_name() : range_name(range_i);
         k[n++] = DT_KEY_DOWN; k[n++] = DT_KEY_UP;
         if (view == V_CHECK && range_i >= NPRE && range_i < NR) k[n++] = TR("ЗМІНИТИ", "EDIT");
         if (view == V_CABLE) k[n++] = "VF";       /* velocity factor: dt_cable.inc */
-        k[n++] = cal; k[n++] = menu;
+        k[n++] = view == V_LOSS && cal_ok() && !cal_thru() ? "THRU" : cal;   /* Loss / Gain: the wizard opens on THRU */
+        k[n++] = menu;
         break; }
     }
 }
@@ -514,6 +536,22 @@ static void hero(const res_t *R)
     dt_text(DT_W - 14, 100, &dt_font_big, swr_color(R->swr), DT_RIGHT,
             R->swr <= 1.5f ? TR("ДОБРЕ", "GOOD") : R->swr <= 2.0f ? TR("НОРМ", "OK") : TR("ПОГАНО", "POOR"));
 }
+/* the frequency axis under a graph box (also Loss / Gain's); returns the span */
+static uint64_t freq_axis(int GX, int GW, int y0, int h)
+{
+    int mhz = sweep_cfg.stop <= 1000000000u;         /* axis units */
+    uint64_t span = sweep_cfg.stop - sweep_cfg.start;
+    for (int i = 0; i <= 4; i++) {
+        int x = GX + i * (GW - 1) / 4;
+        uint64_t f = sweep_cfg.start + span * (uint64_t)i / 4;
+        char t[16];
+        if (mhz) dt_fmt_uint(t, (uint32_t)((f + MHZ / 2) / MHZ)); else dt_fmt_fixed(t, (float)(f / 1000) / 1e6f, 2);
+        if (i > 0 && i < 4) dt_vdash(x, y0, h, 1, 2, 4, C->border);
+        txt(x, y0 + h + 3, &dt_font_small, C->muted, i == 0 ? DT_LEFT : i == 4 ? DT_RIGHT : DT_CENTER, t);
+    }
+    dt_text(2, y0 + h + 3, &dt_font_small, C->muted, DT_LEFT, mhz ? TR("МГц", "MHz") : TR("ГГц", "GHz"));
+    return span;
+}
 /* SWR over the sweep, lowest of the points under each column. The top follows
  * the data (2, 3 or 4, never more), so the trace fills the box. */
 static void graph(const res_t *R, int y0, int h)
@@ -542,17 +580,7 @@ static void graph(const res_t *R, int y0, int h)
             else dt_hdash(GX, y, GW, 1, 2, 4, C->border);
         }
     }
-    int mhz = sweep_cfg.stop <= 1000000000u;         /* axis units */
-    uint64_t span = sweep_cfg.stop - sweep_cfg.start;
-    for (int i = 0; i <= 4; i++) {
-        int x = GX + i * (GW - 1) / 4;
-        uint64_t f = sweep_cfg.start + span * (uint64_t)i / 4;
-        char t[16];
-        if (mhz) dt_fmt_uint(t, (uint32_t)((f + MHZ / 2) / MHZ)); else dt_fmt_fixed(t, (float)(f / 1000) / 1e6f, 2);
-        if (i > 0 && i < 4) dt_vdash(x, y0, h, 1, 2, 4, C->border);
-        txt(x, y0 + h + 3, &dt_font_small, C->muted, i == 0 ? DT_LEFT : i == 4 ? DT_RIGHT : DT_CENTER, t);
-    }
-    dt_text(2, y0 + h + 3, &dt_font_small, C->muted, DT_LEFT, mhz ? TR("МГц", "MHz") : TR("ГГц", "GHz"));
+    uint64_t span = freq_axis(GX, GW, y0, h);
     for (int i = 0; i < R->n; i++) {                 /* where it works: green along the bottom */
         int x1 = GX + (int)((float)(R->r[i].lo - sweep_cfg.start) / (float)span * (GW - 1));
         int x2 = GX + (int)((float)(R->r[i].hi - sweep_cfg.start) / (float)span * (GW - 1));
@@ -824,7 +852,10 @@ void dt_poll(void)
     if (dirty) { dirty = 0; render(); }
 }
 
-/* ---------- calibration wizard: OPEN, SHORT, LOAD on port 1 ---------- */
+/* ---------- calibration wizard: OPEN, SHORT, LOAD on port 1, then THRU (PORT 1 to PORT 2, optional) ----------
+ * The THRU step after the pattern of DipStick 3c180cd / 0162c11: after LOAD the port 1 calibration is solved
+ * (usable as before), then THRU may be measured or skipped. Opened from Loss / Gain on a range whose port 1
+ * calibration is in memory without THRU, the wizard starts on the THRU step and BACK returns there. */
 static void cal_sweep(void)
 {
     uint64_t lo, hi; int n;
@@ -835,8 +866,11 @@ static void cal_sweep(void)
 static void cal_open_wizard(void)
 {
     cal_slot = (uint8_t)range_target(cal_from);
-    cal_step = cal_done = cal_warn = cal_busy = 0;
+    cal_step = cal_done = cal_warn = cal_busy = cal_thru_only = 0;
     cal_sweep();
+    if (cal_from == V_LOSS && cal_valid() && (cal_have & 7) == 7 && !cal_thru()) {   /* this very sweep, port 1 only */
+        cal_step = 3; cal_done = 7; cal_thru_only = 1;
+    }
     view = V_CAL; dirty = 1;
     sweep_running = 0;                     /* an old calibration stays until MEASURE */
 }
@@ -878,24 +912,62 @@ static int open_short_alike(void)
     for (int i = 0; i < sweep_cfg.points; i++) if (!cal_terms_get(i, t) && c_abs2(t[1]) >= 1.0f) bad++;
     return 2 * bad > sweep_cfg.points;
 }
+static void cal_finish(void)
+{
+    saved_cfg = sweep_cfg;                 /* the VNA screen returns on the calibrated range */
+    view = V_CALDONE; sel = 0; save_state = 0; dirty = 1;
+}
 static void cal_advance(void)
 {
     cal_warn = 0; cal_done |= 1u << cal_step; dirty = 1;
     if (cal_step < 2) { cal_step++; return; }
-    if (cal_solve1()) { cal_step = cal_done = 0; return; }      /* unusable readings: start over */
-    if (open_short_alike()) { cal_reset(); cal_done &= 3; cal_warn = 5; return; }   /* nothing kept: REDO OPEN or BACK */
-    saved_cfg = sweep_cfg;                 /* the VNA screen returns on the calibrated range */
-    view = V_CALDONE; sel = 0; save_state = 0;
+    if (cal_step == 2) {
+        if (cal_solve1()) { cal_step = cal_done = 0; return; }  /* unusable readings: start over */
+        if (open_short_alike()) { cal_reset(); cal_done &= 3; cal_warn = 5; return; }   /* nothing kept: REDO OPEN or BACK */
+        cal_step = 3; return;              /* port 1 is done and in use; THRU is offered */
+    }
+    cal_finish();
+}
+/* Does PORT 2 hear the THRU? Nothing kept when, at most points, it reads 30 dB under port 1's reflection
+ * tracking (DipStick 3c180cd). Raw (open - short) / 2 stands in for that term: the solved terms are gone
+ * until the next solve. 1: no cable. */
+static int thru_missing(void)
+{
+    int quiet = 0, n = sweep_cfg.points;
+    for (int i = 0; i < n; i++) {
+        cpx o, s, t11, t21, l, iso;
+        if (cal_std_get(CAL_OPEN, i, &o, &t11) || cal_std_get(CAL_SHORT, i, &s, &t11)
+            || cal_std_get(CAL_LOAD, i, &l, &iso) || cal_std_get(CAL_THRU, i, &t11, &t21)) return 0;
+        if (c_abs2(c_sub(t21, iso)) * 1000.0f < 0.25f * c_abs2(c_sub(o, s))) quiet++;
+    }
+    return 2 * quiet > n;
+}
+/* THRU measured: solve the full model, or forget the THRU and keep port 1 as it was */
+static void cal_thru_done(float tmv, int had_t)
+{
+    float x;
+    if (had_t && cal_temp_get(&x)) cal_temp_set(tmv);   /* a recalled calibration's temperature, which cal_measure dropped */
+    cal_warn = (uint8_t)thru_missing();
+    if (!cal_warn && cal_solve() == 0) { cal_advance(); return; }
+    cal_have &= (uint8_t)~(1u << CAL_THRU); /* not kept: the port 1 terms again, S21 raw */
+    cal_solve1();
+    cal_warn = 1;
 }
 static void cal_do_measure(void)
 {
-    static const uint8_t part[3] = { CAL_OPEN, CAL_SHORT, CAL_LOAD };
+    static const uint8_t part[4] = { CAL_OPEN, CAL_SHORT, CAL_LOAD, CAL_THRU };
     if (cal_step == 0) cal_reset();
     cal_sweep();
+    float tmv = 0; int had_t = 0;
+    if (cal_step == 3) {                   /* THRU joins the port 1 calibration of this very sweep */
+        if (!cal_valid() || (cal_have & 7) != 7) { cal_step = cal_done = cal_warn = cal_thru_only = 0; dirty = 1; return; }
+        had_t = cal_temp_get(&tmv) == 0;
+    }
     cal_warn = 0; cal_busy = 1; render();  /* show "measuring" first */
     int r = cal_measure(part[cal_step]);
     cal_busy = 0; dirty = 1;
     if (r) return;                         /* no clock: stay on the step */
+    if (cal_step == 3) { cal_thru_done(tmv, had_t); return; }
     cal_warn = (uint8_t)part_check(cal_step);
     if (!cal_warn) cal_advance();
 }
@@ -907,6 +979,7 @@ static void cal_back(void)
 {
     int out = cal_step == 0 || cal_warn == 5;  /* 5: the readings are gone, leave (the saved calibration comes back) */
     dirty = 1; cal_warn = 0;
+    if (cal_step == 3) { if (cal_thru_only) go(cal_from); else cal_finish(); return; }   /* BACK / SKIP: port 1 only */
     if (out) { go(cal_from); return; }
     cal_step--; cal_done &= (uint8_t)~(1u << cal_step);
 }
@@ -988,7 +1061,7 @@ void dt_jog(int dir, int held)
 {
     if (view == V_CAL) {
         if (held) { if (dir < 0) cal_back(); else if (cal_warn == 5) cal_redo_open(); else cal_do_measure(); }
-        else if (cal_warn && cal_warn != 5 && dir > 0) cal_advance();   /* IGNORE */
+        else if (cal_warn && cal_warn != 5 && dir > 0 && cal_step < 3) cal_advance();   /* IGNORE (never on THRU, never on 5) */
     } else if (view == V_EDIT) {              /* turn: pick a key, hold right: press it, hold left: cancel */
         if (!held) { edit_key = (uint8_t)((edit_key + dir + 12) % 12); dirty = 1; }
         else if (dir > 0) edit_press(edit_key);
@@ -1015,7 +1088,7 @@ static void key_press(int k)
 {
     switch (view) {
     case V_CAL:
-        if (k == 0) cal_back(); else if (cal_warn == 5) cal_redo_open(); else if (k == 1 && cal_warn) cal_advance(); else cal_do_measure();
+        if (k == 0) cal_back(); else if (cal_warn == 5) cal_redo_open(); else if (k == 1 && cal_warn && cal_step < 3) cal_advance(); else cal_do_measure();
         return;
     case V_EDIT: go(V_MENU); return;
     case V_ABOUT: go(V_SET); sel = 2; return;
