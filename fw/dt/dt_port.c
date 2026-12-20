@@ -29,7 +29,7 @@ typedef struct { uint16_t lo, hi; } mhz_t;
  * All + 4 ranges + 2 custom = 7 slots.
  * Each range is at most 1400 MHz wide (2800 with 401 points) so its grid step stays within 7 MHz, and the
  * channel tables (5.8 GHz, 1.2 GHz) sit inside one of them and are calibrated on it. */
-static const mhz_t preset[] = { { 0, 6300 }, { 50, 1000 }, { 1000, 2000 }, { 2000, 4000 }, { 4900, 6300 } };
+static const mhz_t preset[] = { { 0, 6300 }, { 50, 1000 }, { 1000, 2000 }, { 2000, 4200 }, { 4900, 6300 } };   /* 2-4.2 GHz: room for the 3.3 GHz table up to 4080 */
 #define NPRE ((int)(sizeof preset / sizeof preset[0]))
 #define NCUST 2
 #define NKEEP 3                              /* custom ranges in the settings sector: its layout never changes */
@@ -50,8 +50,29 @@ static const uint16_t ch58[NB58][8] = {
 };
 static const char ch58_name[NB58][2] = { "A", "B", "E", "F", "R", "L", "X" };
 static const uint16_t ch12[1][8] = { { 1080, 1120, 1160, 1200, 1240, 1280, 1320, 1360 } };
-static const mhz_t chan_range[2] = { { 4950, 6000 }, { 1050, 1390 } };
-static const uint8_t chan_pre[2] = { 4, 2 };      /* the preset each table is calibrated on: 4.90-6.30 GHz, 1-2 GHz */
+/* 3.3 GHz video, MHz: 2870-4080 in 40 MHz steps (31 channels), 8 per row, 0 = unused cell.
+ * Must stay inside preset 3 (2000-4200 MHz), the range this table is calibrated on. */
+#define NB33 4
+static const uint16_t ch33[NB33][8] = {
+    { 2870, 2910, 2950, 2990, 3030, 3070, 3110, 3150 },
+    { 3190, 3230, 3270, 3310, 3350, 3390, 3430, 3470 },
+    { 3510, 3550, 3590, 3630, 3670, 3710, 3750, 3790 },
+    { 3830, 3870, 3910, 3950, 3990, 4030, 4070,    0 },
+};
+/* The channel tables. Which one is shown follows the chosen range (chan_auto); only on a range that
+ * holds more than one table (All frequencies) or none (50-1000 MHz) does the jog step through them. */
+typedef struct {
+    const uint16_t (*t)[8]; uint8_t rows; const char (*names)[2];
+    mhz_t span;                              /* the sweep of the table screen */
+    uint8_t pre;                             /* the preset it is calibrated on */
+    const char *uk, *en;
+} chan_tab_t;
+static const chan_tab_t chans[] = {
+    { ch58, NB58, ch58_name, { 4950, 6000 }, 4, "5.8 ГГц", "5.8 GHz" },
+    { ch12, 1,    0,         { 1050, 1390 }, 2, "1.2 ГГц", "1.2 GHz" },
+    { ch33, NB33, 0,         { 2830, 4110 }, 3, "3.3 ГГц", "3.3 GHz" },
+};
+#define NCHAN ((int)(sizeof chans / sizeof chans[0]))
 
 enum { V_MENU, V_CHECK, V_CHAN, V_RANGES, V_EDIT, V_CAL, V_CALDONE, V_SET, V_SAVEASK, V_ABOUT };
 #ifndef GIT_VERSION                          /* the host simulator */
@@ -117,7 +138,7 @@ static int range_cal(int i)
 /* the sweep a view needs */
 static void want(int v, uint64_t *lo, uint64_t *hi, int *pts_n)
 {
-    mhz_t r = v == V_CHAN ? chan_range[chan_i] : range_of(range_i);
+    mhz_t r = v == V_CHAN ? chans[chan_i].span : range_of(range_i);
     *lo = r.lo ? (uint64_t)r.lo * MHZ : FREQ_MIN; *hi = (uint64_t)r.hi * MHZ;
     *pts_n = r.hi - r.lo > 1400 ? 401 : 201;      /* 1400 MHz in 200 steps is 7 MHz: the widest step a calibration can be interpolated from */
 }
@@ -129,7 +150,7 @@ static void set_sweep(uint64_t lo, uint64_t hi, int n)
     have = 0; seen = sweep_count;
 }
 /* the range a view works on: a channel table sits inside a preset */
-static int range_target(int v) { return v == V_CHAN ? chan_pre[chan_i] : range_i; }
+static int range_target(int v) { return v == V_CHAN ? chans[chan_i].pre : range_i; }
 static void go(int v)
 {
     uint64_t lo, hi; int n;
@@ -276,6 +297,7 @@ static uint16_t best_channel(const uint16_t (*t)[8], int rows, int *row, int *co
     uint16_t best = 0; *swr = INFINITY;
     for (int r = 0; r < rows; r++)
         for (int c = 0; c < 8; c++) {
+            if (!t[r][c]) continue;              /* an unused cell of a short table */
             float s = swr_f((uint64_t)t[r][c] * 1000000u);
             if (s >= 0 && s < *swr) { *swr = s; best = t[r][c]; *row = r; *col = c; }
         }
@@ -325,7 +347,28 @@ static int cal_ok(void)
     want(view == V_CHAN ? V_CHAN : V_CHECK, &lo, &hi, &n);
     return cal_covers(lo, hi);
 }
-static const char *chan_name(void) { return chan_i ? TR("1.2 ГГц", "1.2 GHz") : TR("5.8 ГГц", "5.8 GHz"); }
+static const char *chan_name(void) { return TR(chans[chan_i].uk, chans[chan_i].en); }
+/* the tables the chosen range holds: bit i set when table i lies inside it */
+static unsigned chan_fit(void)
+{
+    mhz_t r = range_of(range_i); unsigned m = 0;
+    for (int i = 0; i < NCHAN; i++)
+        if (chans[i].span.lo < r.hi && chans[i].span.hi > r.lo) m |= 1u << i;
+    return m;
+}
+/* the table follows the range: one table in it, that one; else the one already shown stays */
+static void chan_auto(void)
+{
+    unsigned m = chan_fit();
+    if (m && !(m & (m - 1))) for (int i = 0; i < NCHAN; i++) if (m >> i & 1) chan_i = (uint8_t)i;
+}
+/* the jog or the arrow keys on the table screen: only when the range does not pick one table */
+static void chan_step(int d)
+{
+    unsigned m = chan_fit();
+    if (m && !(m & (m - 1))) return;
+    chan_i = (uint8_t)((chan_i + d + NCHAN) % NCHAN); go(V_CHAN);
+}
 /* the range the wizard calibrates, and so the slot its calibration goes to: the one on screen (see range_target) */
 static const char *cal_name(void) { return range_name(cal_slot); }
 
@@ -524,10 +567,13 @@ static void draw_check(void)
         dt_hline(0, y + ROW_H - 2, DT_W, 1, C->rule);
     }
     if (!R.n) y += 4;
-    uint16_t f = best_channel(ch58, NB58, &row, &col, &s), f2 = best_channel(ch12, 1, &row2, &col2, &s2);
-    if (f2 && s2 < (f ? s : INFINITY)) { f = f2; s = s2; col = col2; row = -1; }
+    uint16_t f = 0; const char (*nm)[2] = 0; s = INFINITY;
+    for (int i = 0; i < NCHAN; i++) {
+        uint16_t f2 = best_channel(chans[i].t, chans[i].rows, &row2, &col2, &s2);
+        if (f2 && s2 < s) { f = f2; s = s2; row = row2; col = col2; nm = chans[i].names; }
+    }
     if (f && s <= SWR_OK) {
-        p = add(b, TR("Канал: ", "Channel: ")); channel_str(p, row, col, f, s, row < 0 ? 0 : ch58_name);
+        p = add(b, TR("Канал: ", "Channel: ")); channel_str(p, row, col, f, s, nm);
         txt(14, y + 3, &dt_font_big, C->accent_text, DT_LEFT, b); y += 29;
     }
     cpx g; gamma_at((int)((R.best - sweep_cfg.start + step_hz() / 2) / step_hz()), &g);
@@ -541,30 +587,66 @@ static void draw_check(void)
     graph(&R, y + 8, DT_KEYS_Y - 22 - (y + 8));
 }
 
+/* the n best channels of a table, best first, each at least CH_SEP MHz from the ones already picked:
+ * neighbours of the best sit in the same SWR dip and are no real second choice. Greedy: the lowest SWR
+ * first, then the lowest SWR far enough from every pick (the same frequency in two bands is 0 apart). */
+#define CH_SEP 37                            /* Raceband step: R-neighbours may both be picked */
+typedef struct { uint16_t f; uint8_t r, c; float s; } pick_t;
+static int best_n(const chan_tab_t *T, pick_t *p, int n)
+{
+    int k = 0;
+    for (; k < n; k++) {
+        pick_t b = { 0, 0, 0, INFINITY };
+        for (int r = 0; r < T->rows; r++)
+            for (int c = 0; c < 8; c++) {
+                uint16_t f = T->t[r][c]; int i;
+                if (!f) continue;
+                for (i = 0; i < k && (f > p[i].f ? f - p[i].f : p[i].f - f) >= CH_SEP; i++) ;
+                if (i < k) continue;             /* too close to a pick */
+                float s = swr_f((uint64_t)f * 1000000u);
+                if (s >= 0 && s < b.s) b = (pick_t){ f, (uint8_t)r, (uint8_t)c, s };
+            }
+        if (!b.f) break;
+        p[k] = b;
+    }
+    return k;
+}
 static void draw_chan(void)
 {
-    const uint16_t (*t)[8] = chan_i ? ch12 : ch58;
-    int rows = chan_i ? 1 : NB58, row = 0, col = 0; float s; char b[48];
-    uint16_t best = best_channel(t, rows, &row, &col, &s);
+    const chan_tab_t *T = &chans[chan_i];
+    const uint16_t (*t)[8] = T->t;
+    int rows = T->rows; char b[48];
+    pick_t P[3]; int np = best_n(T, P, 3);
+    uint16_t best = np ? P[0].f : 0;
     dt_text(14, 30, &dt_font_small, C->muted, DT_LEFT, TR("НАЙКРАЩИЙ КАНАЛ", "BEST CHANNEL"));
-    if (best) { channel_str(b, row, col, best, s, rows == NB58 ? ch58_name : 0); txt(14, 46, &dt_font_big, swr_color(s), DT_LEFT, b); }
+    if (best) { channel_str(b, P[0].r, P[0].c, best, P[0].s, T->names); txt(14, 46, &dt_font_big, swr_color(P[0].s), DT_LEFT, b); }
     for (int c = 0; c < 8; c++) { dt_fmt_uint(b, (uint32_t)c + 1); txt(24 + c * 37 + 18, 80, &dt_font_small, C->muted, DT_CENTER, b); }
     for (int r = 0; r < rows; r++) {
         int y = 98 + r * 46;
-        dt_text(6, y + 12, &dt_font_big, C->text, DT_LEFT, rows == NB58 ? ch58_name[r] : "");
+        dt_text(6, y + 12, &dt_font_big, C->text, DT_LEFT, T->names ? T->names[r] : "");
         for (int c = 0; c < 8; c++) {
             int x = 24 + c * 37;
+            if (!t[r][c]) continue;
             float v = swr_f((uint64_t)t[r][c] * 1000000u);
             dt_color_t fill = v < 0 ? C->panel : swr_color(v);
             dt_rect(x, y, 35, 42, v >= 0 && v <= SWR_OK ? fill : C->panel);
             dt_rect(x, y + 38, 35, 4, fill);
             if (t[r][c] == best) dt_frame(x, y, 35, 42, 2, C->strong);
+            else for (int i = 1; i < np; i++) if (t[r][c] == P[i].f) dt_frame(x, y, 35, 42, 1, C->strong);
             dt_color_t ink = v >= 0 && v <= SWR_OK ? C->bg : C->muted;
             dt_fmt_uint(b, t[r][c]); txt(x + 18, y + 4, &dt_font_small, ink, DT_CENTER, b);
             if (v >= 0) { if (v < 9.95f) dt_fmt_fixed(b, v, 1); else add(b, ">10"); txt(x + 18, y + 20, &dt_font_small, ink, DT_CENTER, b); }
         }
     }
-    dt_text(14, 98 + rows * 46 + 8, &dt_font_body, C->para, DT_LEFT, TR("Зелений: КСХ до 1.5. Жовтий: до 2.", "Green: SWR to 1.5. Yellow: to 2."));
+    /* 2nd and 3rd best under the grid; the colour legend below them when there is room (not under 7 rows) */
+    int y = 98 + rows * 46 + 8;
+    for (int i = 1; i < np; i++) {
+        char *q = dt_fmt_uint(b, (uint32_t)i + 1); q = add(q, ". "); channel_str(q, P[i].r, P[i].c, P[i].f, P[i].s, T->names);
+        txt(14 + (i - 1) * (DT_W / 2), y, &dt_font_bodyb, swr_color(P[i].s), DT_LEFT, b);
+    }
+    if (np > 1) y += 20;
+    if (y + 17 <= DT_KEYS_Y)
+        dt_text(14, y, &dt_font_body, C->para, DT_LEFT, TR("Зелений: КСХ до 1.5. Жовтий: до 2.", "Green: SWR to 1.5. Yellow: to 2."));
 }
 
 /* digits 3 x 4 under the two fields */
@@ -823,7 +905,7 @@ static void open_item(void)
     case V_MENU:
         if (sel == 0) go(V_CHECK);
         else if (sel == 1) { go(V_RANGES); sel = range_i; }
-        else if (sel == 2) go(V_CHAN);
+        else if (sel == 2) { chan_auto(); go(V_CHAN); }
         else if (sel == 3) cal_pick();
         else if (sel == 4) go(V_SET);
         else stop_dt();
@@ -856,7 +938,7 @@ void dt_jog(int dir, int held)
         else go(V_MENU);
     } else if (view == V_CHECK || view == V_CHAN) {
         if (held) { if (dir > 0) cal_pick(); else go(V_MENU); }
-        else if (view == V_CHAN) { chan_i ^= 1; go(V_CHAN); }
+        else if (view == V_CHAN) chan_step(dir);
         else next_range(dir);
     } else if (view == V_ABOUT) {             /* hold left: the menu */
         if (held && dir < 0) go(V_MENU);
@@ -881,7 +963,7 @@ static void key_press(int k)
     case V_EDIT: go(V_MENU); return;
     case V_ABOUT: go(V_SET); sel = 2; return;
     case V_CHAN:
-        if (k < 2) { chan_i ^= 1; go(V_CHAN); } else if (k == 2) cal_pick(); else go(V_MENU);
+        if (k < 2) chan_step(k ? 1 : -1); else if (k == 2) cal_pick(); else go(V_MENU);
         return;
     case V_CHECK:
         if (k < 2) { next_range(k ? 1 : -1); return; }
