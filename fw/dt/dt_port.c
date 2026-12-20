@@ -59,8 +59,14 @@ static const uint16_t ch33[NB33][8] = {
     { 3510, 3550, 3590, 3630, 3670, 3710, 3750, 3790 },
     { 3830, 3870, 3910, 3950, 3990, 4030, 4070,    0 },
 };
-/* The channel tables. Which one is shown follows the chosen range (chan_auto); only on a range that
- * holds more than one table (All frequencies) or none (50-1000 MHz) does the jog step through them. */
+/* 2.4 GHz video, MHz: 2200-2500 in 20 MHz steps (16 channels). Shares preset 3 (2.00-4.20 GHz) with 3.3 GHz. */
+static const uint16_t ch24[2][8] = {
+    { 2200, 2220, 2240, 2260, 2280, 2300, 2320, 2340 },
+    { 2360, 2380, 2400, 2420, 2440, 2460, 2480, 2500 },
+};
+/* The channel tables. Which one is shown follows the chosen range (chan_auto). On a range that holds more
+ * than one (2.00-4.20 GHz: 2.4 and 3.3; All frequencies: all) the antenna's SWR dip picks; on those and on a
+ * range with none (50-1000 MHz) the jog steps through them by hand. */
 typedef struct {
     const uint16_t (*t)[8]; uint8_t rows; const char (*names)[2];
     mhz_t span;                              /* the sweep of the table screen */
@@ -71,6 +77,7 @@ static const chan_tab_t chans[] = {
     { ch58, NB58, ch58_name, { 4950, 6000 }, 4, "5.8 ГГц", "5.8 GHz" },
     { ch12, 1,    0,         { 1050, 1390 }, 2, "1.2 ГГц", "1.2 GHz" },
     { ch33, NB33, 0,         { 2830, 4110 }, 3, "3.3 ГГц", "3.3 GHz" },
+    { ch24, 2,    0,         { 2160, 2540 }, 3, "2.4 ГГц", "2.4 GHz" },
 };
 #define NCHAN ((int)(sizeof chans / sizeof chans[0]))
 
@@ -359,10 +366,28 @@ static unsigned chan_fit(void)
     return m;
 }
 /* the table follows the range: one table in it, that one; else the one already shown stays */
+/* the deepest SWR dip of the range's own sweep, MHz; 0 when there is none to go by (no whole sweep of the
+ * range, not calibrated, or nothing under SWR 3: no antenna) */
+static uint32_t dip_mhz(void)
+{
+    uint64_t lo, hi; int n, b = -1; float bs = 3.0f;
+    want(V_CHECK, &lo, &hi, &n);
+    if (!have || sweep_cfg.start != lo || sweep_cfg.stop != hi || !cal_covers(lo, hi)) return 0;
+    for (int i = 0; i < sweep_cfg.points; i++) { float v = swr_at(i); if (v >= 1.0f && v < bs) { bs = v; b = i; } }
+    return b < 0 ? 0 : (uint32_t)((sweep_cfg.start + (uint64_t)b * step_hz()) / MHZ);
+}
 static void chan_auto(void)
 {
     unsigned m = chan_fit();
-    if (m && !(m & (m - 1))) for (int i = 0; i < NCHAN; i++) if (m >> i & 1) chan_i = (uint8_t)i;
+    if (!m) return;
+    if (!(m & (m - 1))) { for (int i = 0; i < NCHAN; i++) if (m >> i & 1) chan_i = (uint8_t)i; return; }
+    uint32_t d = dip_mhz(), bd = UINT32_MAX;
+    if (!d) { if (!(m >> chan_i & 1)) for (int i = NCHAN - 1; i >= 0; i--) if (m >> i & 1) chan_i = (uint8_t)i; return; }
+    for (int i = 0; i < NCHAN; i++) {        /* the table around the dip, else the nearest one */
+        if (!(m >> i & 1)) continue;
+        uint32_t lo = chans[i].span.lo, hi = chans[i].span.hi, e = d < lo ? lo - d : d > hi ? d - hi : 0;
+        if (e < bd) { bd = e; chan_i = (uint8_t)i; }
+    }
 }
 /* the jog or the arrow keys on the table screen: only when the range does not pick one table */
 static void chan_step(int d)
