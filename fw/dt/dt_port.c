@@ -499,8 +499,8 @@ static void model(dt_model_t *M)
     default: {                               /* the live screens: no list, only status bar and keys */
         int n = 0;
         M->screen = DT_SCR_LIST;
-        M->title = view == V_CHAN ? TR("ТАБЛИЦЯ КАНАЛІВ", "CHANNEL TABLE") : view == V_CABLE ? TR("КАБЕЛЬ", "CABLE LOSS")
-                 : view == V_LOSS ? TR("ВТРАТИ S21", "LOSS / GAIN") : TR("АНТЕНА", "ANTENNA");   /* Ukrainian titles fit beside the widest range */
+        M->title = view == V_CHAN ? TR("КАНАЛИ", "CHANNEL TABLE") : view == V_CABLE ? TR("КАБЕЛЬ", "CABLE LOSS")
+                 : view == V_LOSS ? TR("ВТРАТИ", "LOSS / GAIN") : TR("АНТЕНА", "ANTENNA");   /* Ukrainian titles fit beside the widest range */
         M->band = view == V_CHAN ? chan_name() : range_name(range_i);
         k[n++] = DT_KEY_DOWN; k[n++] = DT_KEY_UP;
         if (view == V_CHECK && range_i >= NPRE && range_i < NR) k[n++] = TR("ЗМІНИТИ", "EDIT");

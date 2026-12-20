@@ -150,7 +150,9 @@ void dt_polyline(const int16_t *xy, int n, int thick, dt_color_t c) {
   p->x -= thick; p->y -= thick; p->w += 2 * thick; p->h += 2 * thick;
 }
 
-extern const dt_font_t dt_cyr_title, dt_cyr_big, dt_cyr_body, dt_cyr_bodyb, dt_cyr_small;
+// Cyrillic in one size only (13 px), whatever the text's font: 14 KB less flash. draw_text puts it on the
+// baseline of the font it stands in for.
+extern const dt_font_t dt_cyr_body;
 
 // Next character code: ASCII and the font's extras as they are, UTF-8 Cyrillic to CP1251
 static uint8_t next_code(const char **s) {
@@ -170,12 +172,7 @@ static uint8_t next_code(const char **s) {
 }
 
 static const dt_font_t *font_for(const dt_font_t *f, uint8_t ch) {
-  if (ch < 0xA0) return f;
-  if (f == &dt_font_title) return &dt_cyr_title;
-  if (f == &dt_font_big) return &dt_cyr_big;
-  if (f == &dt_font_body) return &dt_cyr_body;
-  if (f == &dt_font_bodyb) return &dt_cyr_bodyb;
-  return &dt_cyr_small;
+  return ch < 0xA0 ? f : &dt_cyr_body;
 }
 
 static const dt_glyph_t *glyph(const dt_font_t *f, uint8_t ch) {
@@ -296,7 +293,7 @@ static void draw_text(const dt_prim_t *p) {
     const dt_font_t *f = font_for(p->u.t.f, ch);
     const dt_glyph_t *g = glyph(f, ch);
     if (!g) continue;
-    draw_glyph(x + g->xo, p->y + g->yo, f, g, p->c);
+    draw_glyph(x + g->xo, p->y + g->yo + (f == p->u.t.f ? 0 : (int)p->u.t.f->ascent - (int)f->ascent), f, g, p->c);
     x += g->adv;
   }
 }
