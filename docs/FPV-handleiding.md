@@ -17,7 +17,7 @@ Het apparaat toont **Engels** of **Oekraïens** (Settings → Language). Schermt
 | **Jog links / rechts** | Door lijsten; op een meetscherm: vorig / volgend bereik (of tabel) |
 | **Jog indrukken** (rechts vasthouden) | Item openen; op een meetscherm: **kalibreren** |
 | **Links vasthouden** | Terug naar het hoofdmenu |
-| **Softkeys** (onderste rij) | Per scherm, bijv. ▼ ▲, VF, PIG, CAL, MENU |
+| **Softkeys** (onderste rij) | Per scherm, bijv. ▼ ▲, PIG, CAL, MENU. De toetsen zijn 80 px (14 mm) hoog, groot genoeg voor handschoenen. |
 | **Tikken** | Menu-items, softkeys, kanaalcellen (trimdoel) |
 
 De **statusbalk** bovenaan toont het scherm, het bereik of de tabel, en de kalibratie:
@@ -110,7 +110,7 @@ Meldingen:
 **De tabel lezen:**
 - De cellen kleuren met de SWR: groen tot 1.5, geel tot 2.0, rood daarboven.
 - **BEST CHANNEL** toont kanaal, frequentie, SWR en *(nieuw)* het % dat de antenne in gaat.
-- De 2e en 3e keus hebben een kader. Elk ligt minstens 37 MHz (één Raceband-stap) van de keuzes ervoor, dus het zijn echte alternatieven, geen buren in dezelfde dip.
+- De 2e en 3e keus hebben alleen een kader in de tabel (hun regel onder de tabel maakte plaats voor de grotere toetsen). Elk ligt minstens 37 MHz (één Raceband-stap) van de keuzes ervoor, dus het zijn echte alternatieven, geen buren in dezelfde dip.
 
 **De tabel kiezen:**
 - De tabel volgt vanzelf het bereik.
@@ -136,7 +136,7 @@ Meldingen:
 | Toets | Wat hij doet |
 |---|---|
 | **▼ ▲** | Vorig / volgend bereik |
-| **VF** | Verkortingsfactor: wisselt het kabeltype (zie hieronder) |
+| **VF 0.70 ▸** (tik op het blok CABLE LENGTH) | Verkortingsfactor: wisselt het kabeltype (zie hieronder). Het hele lengteblok is de knop. |
 | **PIG** | Neemt deze kabel als pigtail; wordt **PIG OFF** zolang er een pigtail aan staat |
 | **MENU** | Terug naar het hoofdmenu (jog rechts vasthouden = kalibreren) |
 
@@ -157,7 +157,7 @@ Snelle controle van je kalibratie: een goede open kabel toont **OPEN END**, onge
    - het **verlies in één richting** op de frequentie van de band, en het % vermogen dat doorkomt;
    - **OPEN END** of **SHORTED**;
    - het verlies over het bereik;
-   - de **lengte**, uit de looptijd en de verkortingsfactor. Met **VF** kies je RG316/RG178 (0.70), RG58/LMR-100 (0.66), LMR-200/240/400 (0.85) of elektrische lengte (1.00). VF verandert alleen de getoonde lengte.
+   - de **lengte**, uit de looptijd en de verkortingsfactor. Tik op het blok **CABLE LENGTH** (het label **VF 0.70 ▸**) om te kiezen tussen RG316/RG178 (0.70), RG58/LMR-100 (0.66), LMR-200/240/400 (0.85) en elektrische lengte (1.00). VF verandert alleen de getoonde lengte.
 3. "Far end loaded" betekent een antenne of belasting op het eind, of een kabel met heel veel verlies: geen geldige meting.
 
 ### PIG: de antenne meten *door* een pigtail heen

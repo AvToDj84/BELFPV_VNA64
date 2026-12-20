@@ -579,7 +579,7 @@ static void model(dt_model_t *M)
         M->band = view == V_CHAN ? chan_name() : range_name(range_i);
         k[n++] = DT_KEY_DOWN; k[n++] = DT_KEY_UP;
         if (view == V_CHECK && range_i >= NPRE && range_i < NR) k[n++] = TR("ЗМІНИТИ", "EDIT");
-        if (view == V_CABLE) { k[n++] = "VF"; k[n++] = pig.on ? TR("БЕЗ PIG", "PIG OFF") : "PIG"; }   /* dt_cable.inc; CAL: hold the jog right */
+        if (view == V_CABLE) k[n++] = pig.on ? TR("БЕЗ PIG", "PIG OFF") : "PIG";   /* dt_cable.inc; VF: tap the length; CAL: hold the jog right */
         else k[n++] = view == V_LOSS && cal_ok() && !cal_thru() ? "THRU" : cal;   /* Loss / Gain: the wizard opens on THRU */
         k[n++] = menu;
         break; }
@@ -598,19 +598,30 @@ static void range_str(char *b, const range_t *g)
 }
 
 /* the big answer: the best frequency and its SWR */
+/* the big answer on Check, Cable loss and Loss / Gain: one panel, 70 px (was 104), the number with its
+ * unit on the left, two lines on the right; what is under it starts HERO_B */
+#define HERO_B   92                          /* the panel's bottom (22 + 70) */
+#define HERO_LBL 26                          /* the small label */
+#define HERO_R1  44                          /* right-hand lines, big font */
+#define HERO_R2  66
+static void hero_panel(dt_color_t bar) { dt_rect(0, 22, DT_W, HERO_B - 22, C->panel); dt_rect(0, 22, 6, HERO_B - 22, bar); }
+static void hero_num(const char *s, dt_color_t c, const char *unit)
+{
+    txt(12, 31, &dt_font_huge, c, DT_LEFT, s);   /* digits 45..79 */
+    dt_text(12 + dt_text_width(&dt_font_huge, s) + 6, 31 + dt_font_huge.ascent - dt_font_big.ascent, &dt_font_big, C->muted, DT_LEFT, unit);
+}
 static void hero(const res_t *R)
 {
     char b[48], *p;
     int ghz = R->best >= 1000000000u;
-    dt_rect(0, 22, DT_W, 104, C->panel); dt_rect(0, 22, 6, 104, swr_color(R->swr));
-    if (auto_note) txt(14, 28, &dt_font_small, C->accent_text, DT_LEFT, auto_text());
-    else dt_text(14, 28, &dt_font_small, C->muted, DT_LEFT, TR("НАЙКРАЩА ЧАСТОТА", "BEST FREQUENCY"));
+    hero_panel(swr_color(R->swr));
+    if (auto_note) txt(14, HERO_LBL, &dt_font_small, C->accent_text, DT_LEFT, auto_text());
+    else dt_text(14, HERO_LBL, &dt_font_small, C->muted, DT_LEFT, TR("НАЙКРАЩА ЧАСТОТА", "BEST FREQUENCY"));
     dt_fmt_fixed(b, (float)(R->best / 1000) / (ghz ? 1e6f : 1e3f), ghz ? 3 : 1);
-    txt(12, 36, &dt_font_huge, C->strong, DT_LEFT, b);
-    dt_text(DT_W - 14, 70, &dt_font_big, C->muted, DT_RIGHT, ghz ? TR("ГГц", "GHz") : TR("МГц", "MHz"));
+    hero_num(b, C->strong, ghz ? TR("ГГц", "GHz") : TR("МГц", "MHz"));
     p = add(b, TR("КСХ ", "SWR ")); swr_str(p, R->swr);
-    txt(14, 100, &dt_font_big, swr_color(R->swr), DT_LEFT, b);
-    dt_text(DT_W - 14, 100, &dt_font_big, swr_color(R->swr), DT_RIGHT,
+    txt(DT_W - 14, HERO_R1, &dt_font_big, swr_color(R->swr), DT_RIGHT, b);
+    dt_text(DT_W - 14, HERO_R2, &dt_font_big, swr_color(R->swr), DT_RIGHT,
             R->swr <= 1.5f ? TR("ДОБРЕ", "GOOD") : R->swr <= 2.0f ? TR("НОРМ", "OK") : TR("ПОГАНО", "POOR"));
 }
 /* the frequency axis under a graph box (also Loss / Gain's); returns the span */
@@ -737,7 +748,7 @@ static int draw_trim(int y, uint32_t tgt, uint64_t dip_hz, float swr, int edge)
     return 58;
 }
 
-#define ROW_Y 150
+#define ROW_Y (HERO_B + 24)
 #define ROW_H 30
 static void draw_check(void)
 {
@@ -747,7 +758,7 @@ static void draw_check(void)
      * point does: one stray point under |G| 0.999 turned an open port into a full screen of nonsense */
     if (isinf(R.swr) || (2 * R.full > sweep_cfg.points && R.swr >= 10.0f)) {   /* isinf: nothing measured at all (a NaN sweep) */ message(TR("Антени не видно", "No antenna"), TR("КСХ дуже високий. Перевірте роз'єм і діапазон.", "SWR is very high. Check connector, range.")); return; }
     hero(&R);
-    dt_text(14, 131, &dt_font_small, C->muted, DT_LEFT, R.n ? TR("ДЕ ПРАЦЮЄ (КСХ до 2)", "WORKS (SWR up to 2)") : TR("НІДЕ НЕМАЄ КСХ до 2", "NOWHERE UNDER SWR 2"));
+    dt_text(14, HERO_B + 5, &dt_font_small, C->muted, DT_LEFT, R.n ? TR("ДЕ ПРАЦЮЄ (КСХ до 2)", "WORKS (SWR up to 2)") : TR("НІДЕ НЕМАЄ КСХ до 2", "NOWHERE UNDER SWR 2"));
     int y = ROW_Y;
     for (int i = 0; i < R.n; i++, y += ROW_H) {
         dt_rect(0, y, 6, ROW_H - 2, swr_color(R.r[i].swr));
@@ -829,46 +840,45 @@ static int best_n(const chan_tab_t *T, pick_t *p, int n)
     }
     return k;
 }
+/* the channel grid: 46 px rows, tighter when 7 rows would run under the keys */
+#define CH_Y 86
+static int ch_rh(int rows) { return rows * 46 + CH_Y + 4 <= DT_KEYS_Y ? 46 : (DT_KEYS_Y - CH_Y - 4) / rows; }
 static void draw_chan(void)
 {
     const chan_tab_t *T = &chans[chan_i];
     const uint16_t (*t)[8] = T->t;
-    int rows = T->rows; char b[48];
+    int rows = T->rows, rh = ch_rh(rows), ch = rh - 4; char b[48];
     pick_t P[3]; int np = best_n(T, P, 3);
     uint16_t best = np ? P[0].f : 0;
-    if (auto_note) txt(14, 30, &dt_font_small, C->accent_text, DT_LEFT, auto_text());
-    else dt_text(14, 30, &dt_font_small, C->muted, DT_LEFT, TR("НАЙКРАЩИЙ КАНАЛ", "BEST CHANNEL"));
+    if (auto_note) txt(14, 26, &dt_font_small, C->accent_text, DT_LEFT, auto_text());
+    else dt_text(14, 26, &dt_font_small, C->muted, DT_LEFT, TR("НАЙКРАЩИЙ КАНАЛ", "BEST CHANNEL"));
     if (best) {
         char *q = b; channel_str(b, P[0].r, P[0].c, best, P[0].s, T->names); while (*q) q++;
         q = add(q, " " MDOT " "); power_str(q, P[0].s, 0);   /* into the antenna on the best channel */
-        txt(14, 46, &dt_font_big, swr_color(P[0].s), DT_LEFT, b);
+        txt(14, 41, &dt_font_big, swr_color(P[0].s), DT_LEFT, b);
     }
-    for (int c = 0; c < 8; c++) { dt_fmt_uint(b, (uint32_t)c + 1); txt(24 + c * 37 + 18, 80, &dt_font_small, C->muted, DT_CENTER, b); }
+    for (int c = 0; c < 8; c++) { dt_fmt_uint(b, (uint32_t)c + 1); txt(24 + c * 37 + 18, CH_Y - 17, &dt_font_small, C->muted, DT_CENTER, b); }
     for (int r = 0; r < rows; r++) {
-        int y = 98 + r * 46;
+        int y = CH_Y + r * rh;
         dt_text(6, y + 12, &dt_font_big, C->text, DT_LEFT, T->names ? T->names[r] : "");
         for (int c = 0; c < 8; c++) {
             int x = 24 + c * 37;
             if (!t[r][c]) continue;
             float v = swr_f((uint64_t)t[r][c] * 1000000u);
             dt_color_t fill = v < 0 ? C->panel : swr_color(v);
-            dt_rect(x, y, 35, 42, v >= 0 && v <= SWR_OK ? fill : C->panel);
-            dt_rect(x, y + 38, 35, 4, fill);
-            if (t[r][c] == best) dt_frame(x, y, 35, 42, 2, C->strong);
+            dt_rect(x, y, 35, ch, v >= 0 && v <= SWR_OK ? fill : C->panel);
+            dt_rect(x, y + ch - 4, 35, 4, fill);
+            if (t[r][c] == best) dt_frame(x, y, 35, ch, 2, C->strong);
             if (t[r][c] == trim_tgt && trim_target(chan_i) == trim_tgt) dt_rect(x, y - 3, 35, 2, C->accent_text);   /* the trim target */
-            else for (int i = 1; i < np; i++) if (t[r][c] == P[i].f) dt_frame(x, y, 35, 42, 1, C->strong);
+            else for (int i = 1; i < np; i++) if (t[r][c] == P[i].f) dt_frame(x, y, 35, ch, 1, C->strong);
             dt_color_t ink = v >= 0 && v <= SWR_OK ? C->bg : C->muted;
             dt_fmt_uint(b, t[r][c]); txt(x + 18, y + 4, &dt_font_small, ink, DT_CENTER, b);
-            if (v >= 0) { if (v < 9.95f) dt_fmt_fixed(b, v, 1); else add(b, ">10"); txt(x + 18, y + 20, &dt_font_small, ink, DT_CENTER, b); }
+            if (v >= 0) { if (v < 9.95f) dt_fmt_fixed(b, v, 1); else add(b, ">10"); txt(x + 18, y + (ch < 42 ? 18 : 20), &dt_font_small, ink, DT_CENTER, b); }
         }
     }
-    /* 2nd and 3rd best under the grid; the colour legend below them when there is room (not under 7 rows) */
-    int y = 98 + rows * 46 + 8;
-    for (int i = 1; i < np; i++) {
-        char *q = dt_fmt_uint(b, (uint32_t)i + 1); q = add(q, ". "); channel_str(q, P[i].r, P[i].c, P[i].f, P[i].s, T->names);
-        txt(14 + (i - 1) * (DT_W / 2), y, &dt_font_bodyb, swr_color(P[i].s), DT_LEFT, b);
-    }
-    if (np > 1) y += 20;
+    /* the colour legend under the grid when there is room (not under 7 rows); the 2nd and 3rd best are only
+     * framed in the grid: their line went for the bigger keys */
+    int y = CH_Y + rows * rh + 8;
     if (y + 17 <= DT_KEYS_Y)
         dt_text(14, y, &dt_font_body, C->para, DT_LEFT, TR("Зелений: КСХ до 1.5. Жовтий: до 2.", "Green: SWR to 1.5. Yellow: to 2."));
     uint32_t tg = trim_target(chan_i);
@@ -886,9 +896,9 @@ static void draw_chan(void)
 
 /* digits 3 x 4 under the two fields */
 #define PAD_X 8
-#define PAD_Y 168
+#define PAD_Y 160
 #define PAD_W 101                            /* cell pitch */
-#define PAD_H 68
+#define PAD_H 60                             /* 4 x 60 ends at DT_KEYS_Y */
 #define FIELD_Y 26
 #define FIELD_H 54
 static const char *const pad[12] = { "1", "2", "3", "4", "5", "6", "7", "8", "9", "<", "0", "OK" };
@@ -932,7 +942,7 @@ static void draw_about(void)
     dt_text(14, 302, &dt_font_body, C->text, DT_LEFT, TR("GNU GPL 3.0 або новіша", "GNU GPL 3.0 or later"));
     dt_text(14, 320, &dt_font_body, C->para, DT_LEFT, TR("Без жодних гарантій.", "No warranty."));
     {                                        /* the QR code of the project page: a white tile with a 2-module margin */
-        const dt_qr_t *q = &dt_qr_site; int s = 3, side = (q->n + 4) * s, x = (DT_W - side) / 2, y = DT_KEYS_Y - 4 - side;
+        const dt_qr_t *q = &dt_qr_site; int s = 3, side = (q->n + 4) * s, x = DT_W - 14 - side, y = 284;   /* beside the licence */
         dt_rect(x, y, side, side, DT_RGB(255, 255, 255));
         dt_bits(x + 2 * s, y + 2 * s, q->bits, q->n, q->stride, s, DT_RGB(0, 0, 0));
     }
@@ -1367,9 +1377,8 @@ static void key_press(int k)
         if (k < 2) chan_step(k ? 1 : -1); else if (k == 2) cal_pick(); else go(V_MENU);
         return;
     case V_CABLE:
-        if (k == 2) { cable_vf_next(); return; }
-        if (k == 3) { if (pig.on) { pig.on = 0; pig_msg = 4; } else pig_take(); dirty = 1; return; }
-        if (k > 2) k--;
+        if (k == 2) { if (pig.on) { pig.on = 0; pig_msg = 4; } else pig_take(); dirty = 1; return; }
+        if (k == 3) k++;                     /* MENU */
         /* fall through */
     case V_LOSS:
         if (k < 2) next_range(k ? 1 : -1); else if (k == 2) cal_pick(); else go(V_MENU);
@@ -1389,7 +1398,11 @@ void dt_tap(int lx, int ly)
     int x = DT_W - 1 - ly, y = lx;           /* inverse of flush() */
     if (y >= DT_KEYS_Y) {
         int k = key_at(x);
-        if (k >= 0) key_press(k);
+        if (k >= 0) { key_press(k); return; }
+        if (view != V_MENU && view != V_CALDONE && view != V_SAVEASK) return;   /* no keys: the list runs to the bottom */
+    }
+    if (view == V_CABLE) {                   /* the cable length block: next velocity factor */
+        if (cal_ok() && have && cab_vf_y && y >= cab_vf_y - 6 && y < cab_vf_y + 62) cable_vf_next();
         return;
     }
     if (view == V_CAL || view == V_CHECK) return;
@@ -1402,8 +1415,8 @@ void dt_tap(int lx, int ly)
     }
     if (view == V_CHAN) {                    /* a tapped channel becomes the trim target; again: the middle */
         const chan_tab_t *T = &chans[chan_i];
-        int r = (y - 98) / 46, c = (x - 24) / 37;
-        if (y >= 98 && x >= 24 && r < T->rows && c < 8 && T->t[r][c] && T->t[r][c] <= TRIM_MAX_MHZ) {
+        int r = (y - CH_Y) / ch_rh(T->rows), c = (x - 24) / 37;
+        if (y >= CH_Y && x >= 24 && r < T->rows && c < 8 && T->t[r][c] && T->t[r][c] <= TRIM_MAX_MHZ) {
             trim_tgt = trim_tgt == T->t[r][c] ? 0 : T->t[r][c]; dirty = 1;
         }
         return;
@@ -1412,7 +1425,8 @@ void dt_tap(int lx, int ly)
     if (!n) return;
     int rh = view == V_RANGES ? DT_LIST_ROW_H : DT_MENU_ROW_H;
     int head = view == V_MENU ? DT_HEAD_H : 0;   /* the same geometry that draws them */
-    if (n * rh + head > DT_KEYS_Y - DT_STATUS_H) rh = (DT_KEYS_Y - DT_STATUS_H - head) / n;
+    int bot = view == V_RANGES || view == V_SET ? DT_KEYS_Y : DT_H;   /* the lists with a BACK key */
+    if (n * rh + head > bot - DT_STATUS_H) rh = (bot - DT_STATUS_H - head) / n;
     int at = y - DT_STATUS_H;
     if (at < 0) return;
     int i = at < rh + head ? 0 : (at - head) / rh;

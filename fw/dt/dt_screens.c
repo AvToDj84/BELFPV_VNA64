@@ -164,9 +164,9 @@ static void soft_keys(const dt_model_t *m) {
     if (main) dt_rect(bx, by, bw, bh, T->accent);
     else { dt_rect(bx, by, bw, bh, T->panel); dt_frame(bx, by, bw, bh, 1, T->border); }
     dt_color_t c = main ? T->on_accent : T->accent_text;
-    if (m->keys[k][0] == DT_KEY_DOWN[0])    tri_down(x + w / 2, DT_KEYS_Y + DT_KEYS_H / 2, 9, c);
-    else if (m->keys[k][0] == DT_KEY_UP[0]) tri_up(x + w / 2, DT_KEYS_Y + DT_KEYS_H / 2, 9, c);
-    else dt_text(x + w / 2, DT_KEYS_Y + 11, &dt_font_bodyb, c, DT_CENTER, m->keys[k]);
+    if (m->keys[k][0] == DT_KEY_DOWN[0])    tri_down(x + w / 2, DT_KEYS_Y + DT_KEYS_H / 2, 14, c);
+    else if (m->keys[k][0] == DT_KEY_UP[0]) tri_up(x + w / 2, DT_KEYS_Y + DT_KEYS_H / 2, 14, c);
+    else dt_text(x + w / 2, DT_KEYS_Y + (DT_KEYS_H - dt_font_bodyb.height) / 2 + 1, &dt_font_bodyb, c, DT_CENTER, m->keys[k]);
   }
 }
 
@@ -254,7 +254,8 @@ static void build_list(const dt_model_t *m, int row_h) {
   int y = DT_STATUS_H;
   // Lists don't scroll: if this one would run under the keys, tighten the rows
   // (12 rows still leave 35 px each, room for the 25 px big text)
-  if (m->n_items * row_h + m->head > DT_KEYS_Y - DT_STATUS_H) row_h = (DT_KEYS_Y - DT_STATUS_H - m->head) / m->n_items;
+  int bot = m->keys[0] ? DT_KEYS_Y : DT_H;   // no keys (main menu, CALIBRATED): the rows run to the bottom
+  if (m->n_items * row_h + m->head > bot - DT_STATUS_H) row_h = (bot - DT_STATUS_H - m->head) / m->n_items;
   char num[4];
   int base_h = row_h;
   for (int i = 0; i < m->n_items; i++, y += row_h) {
@@ -280,7 +281,7 @@ static void build_list(const dt_model_t *m, int row_h) {
   }
   row_h = base_h;
   // The note only if all of it fits above the keys (long lists leave no room)
-  if (m->note && y + 18 + 18 * wrap_lines(DT_W - 36, &dt_font_body, m->note) <= DT_KEYS_Y - 4) {
+  if (m->note && y + 18 + 18 * wrap_lines(DT_W - 36, &dt_font_body, m->note) <= bot - 4) {
     int ny = y + 10;
     dt_hline(14, ny, DT_W - 28, 1, T->rule);
     wrap(18, ny + 8, DT_W - 36, &dt_font_body, T->para, m->note, 18);
@@ -365,7 +366,7 @@ static void build_cal_step(const dt_model_t *m) {
     wrap(18, 168, DT_W - 36, &dt_font_body, T->para, dt_strdup(b), 18);
   }
   }
-  int y = 224, rh = 38;
+  int y = 224, rh = 30;                  // not tapped: 30 px leaves the keys their 80
   for (int i = 0; i < (m->cal_thru ? 4 : 3); i++, y += rh) {
     char n[2] = {(char)('1' + i), 0};
     bool cur = (i == m->cal_step), done = (m->cal_done_mask >> i) & 1;
@@ -387,7 +388,7 @@ static void build_cal_step(const dt_model_t *m) {
     } else if (i == 2)
       dt_text(DT_W - 14, y + (rh - dt_font_small.height) / 2, &dt_font_small, T->muted, DT_RIGHT, "50 " OHM);
   }
-  y += 18;
+  y += m->cal_thru ? 6 : 10;
   if (m->cal_thru) {                                  // four rows leave room for two lines, not for the box (DipStick 3c180cd)
     if (m->cal_warn) {
       int16_t t[6] = {28, (int16_t)y, 40, (int16_t)(y + 22), 16, (int16_t)(y + 22)};
@@ -409,7 +410,7 @@ static void build_cal_step(const dt_model_t *m) {
     return;
   }
   if (m->cal_warn) {
-    int bh = 86;
+    int bh = 76;
     dt_frame(14, y, DT_W - 28, bh, 2, T->warn);
     int16_t t[6] = {36, (int16_t)(y + 14), 48, (int16_t)(y + 36), 24, (int16_t)(y + 36)};
     dt_poly(t, 3, T->warn);

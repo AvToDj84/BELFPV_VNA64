@@ -34,6 +34,7 @@ Screens from the host simulator, with artificial antenna data. Ukrainian screens
 - **Pigtail correction (PIG):** measure a pigtail or an SMA to U.FL adapter once, then measure the antenna as if it sat on the port. This also works for U.FL ELRS receiver antennas.
 - **Cable loss (VF):** VF is the **velocity factor** (*verkortingsfactor*): how fast the signal travels in the cable compared with light. It turns the measured delay into a length; it does not change the loss.
 - **CAL OLD / CAL BAD** in the status bar: the calibration is stale (the temperature moved) or gives impossible readings (|Γ| over 1.15).
+- **Big keys for gloves:** the bottom keys are 80 px (14 mm) high. The best frequency is a bit smaller, the 2nd/3rd channel line went, and VF is a tap on the cable-length block.
 - **Tactical green** instead of yellow for bars, keys and titles. Yellow stays only as the middle of the SWR scale (1.5-2).
 - **Ukrainian** in one font size, to save flash.
 - **Fixes:** a crash on a NaN sweep, and a failed THRU step losing the port 1 calibration.

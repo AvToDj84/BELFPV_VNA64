@@ -74,7 +74,7 @@ extern uint8_t dt_en;
 
 // Layout constants shared with touch handling
 #define DT_STATUS_H   22
-#define DT_KEYS_Y     444
+#define DT_KEYS_Y     400                 /* 80 px = 14 mm: a gloved finger, not a fingertip */
 #define DT_KEYS_H     (DT_H - DT_KEYS_Y)
 #define DT_MENU_ROW_H 62                 /* a finger target */
 #define DT_HEAD_H     46                 /* extra height of the main menu's first row */

@@ -7,7 +7,7 @@
 typedef struct { uint16_t off; uint8_t w, h; int8_t xo, yo; uint8_t adv; } dt_glyph_t;
 typedef struct { const dt_glyph_t *g; const uint8_t *bits; uint8_t first, last, height, ascent, rle; } dt_font_t;
 
-extern const dt_font_t dt_font_huge;   // 700 70px, line 88
+extern const dt_font_t dt_font_huge;   // 700 49px, line 62 (the 70px bitmaps scaled 0.7; regenerate with dtfont.py at 49)
 extern const dt_font_t dt_font_title;   // 700 28px, line 36
 extern const dt_font_t dt_font_big;   // 700 20px, line 25
 extern const dt_font_t dt_font_body;   // 400 13px, line 17

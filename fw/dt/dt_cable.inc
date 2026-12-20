@@ -29,6 +29,7 @@ static const struct { uint8_t vf; const char *uk, *en; } cab_coax[] = {
 #define NCOAX ((int)(sizeof cab_coax / sizeof cab_coax[0]))
 static uint8_t cab_vf;
 static void cable_vf_next(void) { cab_vf = (uint8_t)((cab_vf + 1) % NCOAX); dirty = 1; }
+static uint16_t cab_vf_y;                    /* top of the length block on screen (tap it: next VF), 0 = not shown */
 
 #define CAB_PI 3.14159265f
 #define CAB_C  299792458.0f
@@ -156,12 +157,13 @@ static void draw_cable(void)
     cab_t K; char b[64], *p; int y;
     cab_analyze(&K);
     int vf = cab_coax[cab_vf].vf;
+    cab_vf_y = 0;
 
     if (K.flags & (CAB_LOADED | CAB_ODD)) {          /* not an open or shorted cable: no reading */
-        dt_rect(0, 22, DT_W, 104, C->panel); dt_rect(0, 22, 6, 104, C->warn);
-        dt_text(14, 36, &dt_font_big, C->warn, DT_LEFT, TR("Кінець навантажений", "Far end loaded"));
-        dt_text(14, 72, &dt_font_body, C->text, DT_LEFT, TR("На кінці антена чи навантаження, або", "An antenna or load is on the far end, or"));
-        dt_text(14, 92, &dt_font_body, C->text, DT_LEFT, TR("довгий кабель з втратами: показань немає.", "a long, lossy cable: no valid reading."));
+        hero_panel(C->warn);
+        dt_text(14, 28, &dt_font_big, C->warn, DT_LEFT, TR("Кінець навантажений", "Far end loaded"));
+        dt_text(14, 54, &dt_font_body, C->text, DT_LEFT, TR("На кінці антена чи навантаження, або", "An antenna or load is on the far end, or"));
+        dt_text(14, 71, &dt_font_body, C->text, DT_LEFT, TR("довгий кабель з втратами: показань немає.", "a long, lossy cable: no valid reading."));
         cab_help();
         return;
     }
@@ -177,16 +179,18 @@ static void draw_cable(void)
 
     /* the big answer: the loss there, the power that gets through, open or shorted */
     int sh = K.flags & CAB_SHORT;
-    dt_rect(0, 22, DT_W, 104, C->panel); dt_rect(0, 22, 6, 104, cab_color(lh));
+    hero_panel(cab_color(lh));
     p = add(b, TR("ВТРАТИ В ОДИН БІК, ", "ONE-WAY LOSS AT "));
     if (hb >= 0) add(p, TR(chans[hb].uk, chans[hb].en)); else cab_freq(p, fh);
-    txt(14, 28, &dt_font_small, C->muted, DT_LEFT, b);
-    dt_fmt_fixed(b, lh, lh < 9.995f ? 2 : 1); txt(12, 36, &dt_font_huge, C->strong, DT_LEFT, b);
-    dt_text(DT_W - 14, 70, &dt_font_big, C->muted, DT_RIGHT, TR("дБ", "dB"));
-    dt_text(DT_W - 14, 40, &dt_font_big, sh ? C->warn : C->good, DT_RIGHT, sh ? TR("ЗАМКНЕНИЙ", "SHORTED") : TR("ВІДКРИТИЙ", "OPEN END"));
-    p = dt_fmt_uint(b, (uint32_t)(gh * 100.0f + 0.5f)); add(p, "%");    /* one way, the power ratio is |G| itself */
-    txt(14, 100, &dt_font_big, cab_color(lh), DT_LEFT, b);
-    dt_text(14 + dt_text_width(&dt_font_big, b) + 8, 104, &dt_font_body, C->text, DT_LEFT, TR("потужності доходить", "of the power gets through"));
+    txt(14, HERO_LBL, &dt_font_small, C->muted, DT_LEFT, b);
+    dt_fmt_fixed(b, lh, lh < 9.995f ? 2 : 1); hero_num(b, C->strong, TR("дБ", "dB"));
+    dt_text(DT_W - 14, HERO_R1, &dt_font_big, sh ? C->warn : C->good, DT_RIGHT, sh ? TR("ЗАМКНЕНИЙ", "SHORTED") : TR("ВІДКРИТИЙ", "OPEN END"));
+    {                                        /* one way, the power ratio is |G| itself */
+        const char *w = TR("доходить", "gets through"); int ww = dt_text_width(&dt_font_body, w);
+        dt_text(DT_W - 14, HERO_R2 + 4, &dt_font_body, C->text, DT_RIGHT, w);
+        p = dt_fmt_uint(b, (uint32_t)(gh * 100.0f + 0.5f)); add(p, "%");
+        txt(DT_W - 14 - ww - 6, HERO_R2, &dt_font_big, cab_color(lh), DT_RIGHT, b);
+    }
 
     /* the loss across the range: its edges and the other tables' bands, low to high */
     uint64_t fr[2 + NCHAN], lo = freq_at(2), hi = freq_at(sweep_cfg.points - 3);   /* 5 whole points to average */
@@ -200,7 +204,7 @@ static void draw_cable(void)
         fr[k] = f;
     }
     fr[nr++] = hi;
-    dt_text(14, 131, &dt_font_small, C->muted, DT_LEFT, TR("ВТРАТИ ПО ДІАПАЗОНУ", "LOSS ACROSS THE RANGE"));
+    dt_text(14, HERO_B + 5, &dt_font_small, C->muted, DT_LEFT, TR("ВТРАТИ ПО ДІАПАЗОНУ", "LOSS ACROSS THE RANGE"));
     y = ROW_Y;
     for (int i = 0; i < nr; i++, y += ROW_H) {
         float l = cab_loss(cab_gamma_f(fr[i]));
@@ -214,9 +218,16 @@ static void draw_cable(void)
     float lenm = CAB_C * (float)vf / 100.0f * K.delay;
     float maxm = CAB_C * (float)vf / 100.0f * 0.375f / K.step / 2;   /* 3/4 of a half turn a step, round trip */
     y += 6;
-    p = add(b, sh ? TR("ВІДСТАНЬ ДО ЗАМИКАННЯ, VF ", "DISTANCE TO THE SHORT, VF ") : TR("ДОВЖИНА КАБЕЛЮ, VF ", "CABLE LENGTH, VF "));
-    dt_fmt_fixed(p, (float)vf / 100.0f, 2);
-    txt(14, y, &dt_font_small, C->muted, DT_LEFT, b);
+    dt_text(14, y, &dt_font_small, C->muted, DT_LEFT, sh ? TR("ВІДСТАНЬ ДО ЗАМИКАННЯ", "DISTANCE TO THE SHORT") : TR("ДОВЖИНА КАБЕЛЮ", "CABLE LENGTH"));
+    {                                        /* the VF as a button: the whole block is the target (dt_tap) */
+        p = add(b, "VF "); dt_fmt_fixed(p, (float)vf / 100.0f, 2);
+        int w = dt_text_width(&dt_font_bodyb, b) + 30, x = DT_W - 14 - w;
+        dt_frame(x, y - 4, w, 22, 1, C->accent_text);
+        txt(x + 8, y - 2, &dt_font_bodyb, C->accent_text, DT_LEFT, b);
+        int16_t t[6] = { (int16_t)(x + w - 15), (int16_t)(y + 2), (int16_t)(x + w - 15), (int16_t)(y + 12), (int16_t)(x + w - 8), (int16_t)(y + 7) };
+        dt_poly(t, 3, C->accent_text);
+        cab_vf_y = (uint16_t)y;
+    }
     if (K.flags & CAB_ALIAS) {
         dt_text(14, y + 18, &dt_font_big, C->warn, DT_LEFT, TR("Задовгий для діапазону", "Too long for this range"));
         dt_text(14, y + 46, &dt_font_body, C->para, DT_LEFT, TR("Для довжини оберіть вужчий діапазон.", "For the length, pick a narrower range."));

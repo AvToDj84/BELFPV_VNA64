@@ -15,7 +15,7 @@
 | **Jog left / right** | Move through lists; on a measuring screen: previous / next range (or table) |
 | **Jog press** (hold right) | Open the selected item; on a measuring screen: **calibrate** |
 | **Hold left** | Back to the main menu |
-| **Soft keys** (bottom row) | Shown per screen, for example ▼ ▲, VF, PIG, CAL, MENU |
+| **Soft keys** (bottom row) | Shown per screen, for example ▼ ▲, PIG, CAL, MENU. The keys are 80 px (14 mm) high, big enough for gloves. |
 | **Tap** | Menu items, soft keys, channel cells (trim target) |
 
 The **status bar** at the top shows the screen, the range or table, and the calibration:
@@ -108,7 +108,7 @@ Status messages:
 **Reading the table:**
 - Cells are coloured by SWR: green up to 1.5, yellow up to 2.0, red above.
 - **BEST CHANNEL** shows the channel, frequency, SWR and *(new)* the % into the antenna.
-- The 2nd and 3rd picks are framed. Each is at least 37 MHz (one Raceband step) from the picks before it, so they are real alternatives, not neighbours in the same dip.
+- The 2nd and 3rd picks are only framed in the grid (their line under the grid made way for the bigger keys). Each is at least 37 MHz (one Raceband step) from the picks before it, so they are real alternatives, not neighbours in the same dip.
 
 **Choosing the table:**
 - The table follows the range by itself.
@@ -134,7 +134,7 @@ Status messages:
 | Key | What it does |
 |---|---|
 | **▼ ▲** | Previous / next range |
-| **VF** | Velocity factor: steps through the cable types (see below) |
+| **VF 0.70 ▸** (tap the CABLE LENGTH block) | Velocity factor: steps through the cable types (see below). The whole length block is the button. |
 | **PIG** | Takes this cable as the pigtail; becomes **PIG OFF** while a pigtail is on |
 | **MENU** | Back to the main menu (hold the jog right to calibrate) |
 
@@ -155,7 +155,7 @@ A quick check of your calibration: a good open cable shows **OPEN END**, about i
    - **one-way loss** at the band's frequency, and the % of power that gets through;
    - **OPEN END** or **SHORTED**;
    - the loss across the range;
-   - the **length**, from the delay and the velocity factor. Press **VF** to step through RG316/RG178 (0.70), RG58/LMR-100 (0.66), LMR-200/240/400 (0.85) and electrical length (1.00). VF changes only the length shown.
+   - the **length**, from the delay and the velocity factor. Tap the **CABLE LENGTH** block (the **VF 0.70 ▸** label) to step through RG316/RG178 (0.70), RG58/LMR-100 (0.66), LMR-200/240/400 (0.85) and electrical length (1.00). VF changes only the length shown.
 3. "Far end loaded" means an antenna or load is on the end, or the cable is very lossy: no valid reading.
 
 ### PIG: measure the antenna *through* a pigtail

@@ -142,27 +142,26 @@ LOSS_SMALL static void draw_loss(void)
     dt_color_t col = deep ? C->warn : gain ? C->good : C->accent_text;
 
     /* the answer: the mean over the range */
-    dt_rect(0, 22, DT_W, 104, C->panel); dt_rect(0, 22, 6, 104, col);
-    dt_text(14, 28, &dt_font_small, C->muted, DT_LEFT, deep ? TR("ВТРАТИ, ЩОНАЙМЕНШЕ", "LOSS, AT LEAST")
+    hero_panel(col);
+    dt_text(14, HERO_LBL, &dt_font_small, C->muted, DT_LEFT, deep ? TR("ВТРАТИ, ЩОНАЙМЕНШЕ", "LOSS, AT LEAST")
             : gain ? TR("ПІДСИЛЕННЯ, СЕРЕДНЄ ПО ДІАПАЗОНУ", "GAIN, MEAN OVER THE RANGE") : TR("ВТРАТИ, СЕРЕДНЄ ПО ДІАПАЗОНУ", "LOSS, MEAN OVER THE RANGE"));
     if (deep) { b[0] = '-'; dt_fmt_uint(b + 1, (uint32_t)lim); }      /* "at least" in words: the huge font has no ">" */
     else dt_fmt_fixed(b, avg > -0.05f && avg < 0.05f ? 0.0f : avg, 1);   /* no '+' (the huge font has none: GAIN and the colour say it), no "-0.0" */
-    txt(12, 36, &dt_font_huge, deep ? C->warn : C->strong, DT_LEFT, b);
-    dt_text(DT_W - 14, 70, &dt_font_big, C->muted, DT_RIGHT, TR("дБ", "dB"));
-    if (deep) dt_text(14, 104, &dt_font_body, C->para, DT_LEFT, TR("Далі прилад не відрізнить від нічого.", "Past that the unit cannot tell it from nothing."));
+    hero_num(b, deep ? C->warn : C->strong, TR("дБ", "dB"));
+    int y = HERO_B + 6;
+    if (deep) { dt_text(14, y, &dt_font_body, C->para, DT_LEFT, TR("Далі прилад не відрізнить від нічого.", "Past that the unit cannot tell it from nothing.")); y += 22; }
     else {
         /* flatness: max - min over the range, then the two extremes */
         p = add(b, TR("розкид ", "spread "));
         if (mn < -(float)lim) p = add(p, "?");
         else p = dt_fmt_fixed(p, mx - mn, mx - mn < 1.0f ? 2 : 1);
         add(p, TR(" дБ", " dB"));
-        txt(14, 101, &dt_font_big, C->text, DT_LEFT, b);        /* under the huge number, as on Cable loss */
+        txt(DT_W - 14, HERO_R1, &dt_font_big, C->text, DT_RIGHT, b);   /* beside the huge number, as on Cable loss */
         p = db_str(b, mn, lim); p = add(p, " .. "); db_str(p, mx, lim);
-        txt(DT_W - 14, 106, &dt_font_body, C->muted, DT_RIGHT, b);
+        txt(DT_W - 14, HERO_R2 + 4, &dt_font_body, C->muted, DT_RIGHT, b);
     }
 
     /* the reading at the reference frequency of each channel table in the range */
-    int y = 132;
     unsigned fit = chan_fit();
     for (int i = 0; i < NCHAN; i++) {
         if (!(fit >> i & 1) || !loss_ref[i]) continue;
