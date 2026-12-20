@@ -9,3 +9,8 @@ sim/sim
 sim/sim.dSYM/
 sim/src/
 sim/cal.inc
+fw/*.o
+fw/dt/*.o
+fw/*.elf
+fw/*.bin
+fw/*.map

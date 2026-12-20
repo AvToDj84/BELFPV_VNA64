@@ -74,7 +74,9 @@ static const chan_tab_t chans[] = {
 };
 #define NCHAN ((int)(sizeof chans / sizeof chans[0]))
 
-enum { V_MENU, V_CHECK, V_CHAN, V_RANGES, V_EDIT, V_CAL, V_CALDONE, V_SET, V_SAVEASK, V_ABOUT };
+enum { V_MENU, V_CHECK, V_CHAN, V_RANGES, V_EDIT, V_CAL, V_CALDONE, V_SET, V_SAVEASK, V_ABOUT, V_CABLE, V_LOSS };
+/* the screens that measure: they sweep, follow the jog through the ranges and open the calibration */
+static int live(int v) { return v == V_CHECK || v == V_CHAN || v == V_CABLE || v == V_LOSS; }
 #ifndef GIT_VERSION                          /* the host simulator */
 #define GIT_VERSION "sim"
 #endif
@@ -155,11 +157,11 @@ static void go(int v)
 {
     uint64_t lo, hi; int n;
     view = (uint8_t)v; sel = 0; dirty = 1;
-    if (v == V_CHECK || v == V_CHAN || v == V_MENU) {
+    if (live(v) || v == V_MENU) {
         want(v, &lo, &hi, &n); set_sweep(lo, hi, n);
         ensure_cal(lo, hi, n, range_target(v));        /* the saved calibration of the range, so the status bar is right from the start */
     }
-    if (v == V_CHECK || v == V_CHAN || !sweep_running) { have = 0; seen = sweep_count; vna_restart(); }   /* never show an old sweep, or one of a calibration part */
+    if (live(v) || !sweep_running) { have = 0; seen = sweep_count; vna_restart(); }   /* never show an old sweep, or one of a calibration part */
     sweep_running = 1;
 }
 
@@ -344,7 +346,7 @@ static void ensure_cal(uint64_t lo, uint64_t hi, int n, int own)
 static int cal_ok(void)
 {
     uint64_t lo, hi; int n;
-    want(view == V_CHAN ? V_CHAN : V_CHECK, &lo, &hi, &n);
+    want(live(view) ? view : V_CHECK, &lo, &hi, &n);
     return cal_covers(lo, hi);
 }
 static const char *chan_name(void) { return TR(chans[chan_i].uk, chans[chan_i].en); }
@@ -385,10 +387,12 @@ static void model(dt_model_t *M)
         it[0].label = TR("Перевірка антени", "Antenna Check");
         it[1].label = TR("Діапазон", "Range");                  it[1].value = range_name(range_i);
         it[2].label = TR("Таблиця каналів", "Channel table");                 it[2].value = chan_name();
-        it[3].label = TR("Калібрування", "Calibrate");          it[3].value = M->cal ? TR("готово", "done") : TR("потрібно", "needed");
-        it[4].label = TR("Налаштування", "Settings");
-        it[5].label = "AetherVNA";
-        M->n_items = 6; M->head = DT_HEAD_H;
+        it[3].label = TR("Втрати кабелю", "Cable loss");
+        it[4].label = TR("Втрати / підсилення", "Loss / Gain");      it[4].value = "PORT 2";
+        it[5].label = TR("Калібрування", "Calibrate");          it[5].value = M->cal ? TR("готово", "done") : TR("потрібно", "needed");
+        it[6].label = TR("Налаштування", "Settings");
+        it[7].label = "AetherVNA";
+        M->n_items = 8; M->head = DT_HEAD_H;
         break;
     case V_RANGES:
         M->screen = DT_SCR_LIST; M->title = TR("ДІАПАЗОНИ", "RANGES"); M->numbered = 1;
@@ -446,7 +450,8 @@ static void model(dt_model_t *M)
     default: {                               /* the live screens: no list, only status bar and keys */
         int n = 0;
         M->screen = DT_SCR_LIST;
-        M->title = view == V_CHAN ? TR("ТАБЛИЦЯ КАНАЛІВ", "CHANNEL TABLE") : TR("АНТЕНА", "ANTENNA");
+        M->title = view == V_CHAN ? TR("ТАБЛИЦЯ КАНАЛІВ", "CHANNEL TABLE") : view == V_CABLE ? TR("ВТРАТИ КАБЕЛЮ", "CABLE LOSS")
+                 : view == V_LOSS ? TR("ВТРАТИ / ПІДСИЛЕННЯ", "LOSS / GAIN") : TR("АНТЕНА", "ANTENNA");
         M->band = view == V_CHAN ? chan_name() : range_name(range_i);
         k[n++] = DT_KEY_DOWN; k[n++] = DT_KEY_UP;
         if (view == V_CHECK && range_i >= NPRE && range_i < NR) k[n++] = TR("ЗМІНИТИ", "EDIT");
@@ -649,6 +654,10 @@ static void draw_chan(void)
         dt_text(14, y, &dt_font_body, C->para, DT_LEFT, TR("Зелений: КСХ до 1.5. Жовтий: до 2.", "Green: SWR to 1.5. Yellow: to 2."));
 }
 
+/* Cable loss (PORT 1, far end open) and Loss / Gain (PORT 1 to PORT 2): each in its own file */
+#include "dt_cable.inc"
+#include "dt_loss.inc"
+
 /* digits 3 x 4 under the two fields */
 #define PAD_X 8
 #define PAD_Y 168
@@ -706,10 +715,10 @@ static void draw_extra(void)
 {
     if (view == V_ABOUT) { draw_about(); return; }
     if (view == V_EDIT) { draw_edit(); return; }
-    if (view != V_CHECK && view != V_CHAN) return;
+    if (!live(view)) return;
     if (!cal_ok()) { message(TR("Спочатку калібрування", "Calibrate first"), TR("Натисніть КАЛ або тримайте вправо", "Press CAL or hold right")); return; }
     if (!have) { message(TR("Вимірюю...", "Sweeping..."), ""); return; }
-    if (view == V_CHECK) draw_check(); else draw_chan();
+    if (view == V_CHECK) draw_check(); else if (view == V_CABLE) draw_cable(); else if (view == V_LOSS) draw_loss(); else draw_chan();
 }
 
 /* The screens are 320 x 480 portrait, the panel is driven 480 x 320. PORT 1
@@ -747,7 +756,7 @@ void dt_redraw(void) { dirty = 0; render(); }
 void dt_mirror(int measurement)
 {
     uint8_t v = view;
-    if (measurement && v != V_CHECK && v != V_CHAN) view = V_CHECK;    /* drawn for the console only: the panel stays */
+    if (measurement && !live(v)) view = V_CHECK;    /* drawn for the console only: the panel stays */
     render();
     view = v;
 }
@@ -780,7 +789,7 @@ void dt_poll(void)
     if (usb_linked() != usb_was) { usb_was = (uint8_t)usb_linked(); dirty = 1; }
     if (sweep_count != seen) {
         seen = sweep_count; have = 1;
-        if (view == V_CHECK || view == V_CHAN) dirty = 1;
+        if (live(view)) dirty = 1;
     }
     if (dirty) { dirty = 0; render(); }
 }
@@ -805,7 +814,7 @@ static void cal_open_wizard(void)
 /* CAL goes straight to the wizard, on the range of the screen it was pressed on */
 static void cal_pick(void)
 {
-    cal_from = view == V_CHAN ? V_CHAN : view == V_CHECK ? V_CHECK : V_MENU;
+    cal_from = live(view) ? view : V_MENU;
     cal_open_wizard();
 }
 
@@ -884,10 +893,10 @@ static void next_range(int d)                /* skips the custom ones not set */
 {
     int i = range_i;
     do i = (i + d + NR) % NR; while (i >= NPRE && !custom[i - NPRE].hi);
-    range_i = (uint8_t)i; keep_save(); go(V_CHECK);
+    range_i = (uint8_t)i; keep_save(); go(view == V_CABLE || view == V_LOSS ? view : V_CHECK);
 }
 /* ---------- input ---------- */
-static int items(void) { return view == V_MENU ? 6 : view == V_RANGES ? NR : view == V_SET ? 3 : view == V_CALDONE ? 3 : view == V_SAVEASK ? 2 : 0; }
+static int items(void) { return view == V_MENU ? 8 : view == V_RANGES ? NR : view == V_SET ? 3 : view == V_CALDONE ? 3 : view == V_SAVEASK ? 2 : 0; }
 /* the calibration and its sweep go to the slot with the range's number (the same slots 0-6 as SAVE and RECALL on the VNA
  * screen), so every range keeps its calibration; opening a range recalls the one it needs */
 static void save_calibration(void)
@@ -906,8 +915,10 @@ static void open_item(void)
         if (sel == 0) go(V_CHECK);
         else if (sel == 1) { go(V_RANGES); sel = range_i; }
         else if (sel == 2) { chan_auto(); go(V_CHAN); }
-        else if (sel == 3) cal_pick();
-        else if (sel == 4) go(V_SET);
+        else if (sel == 3) go(V_CABLE);
+        else if (sel == 4) go(V_LOSS);
+        else if (sel == 5) cal_pick();
+        else if (sel == 6) go(V_SET);
         else stop_dt();
         return;
     case V_RANGES:
@@ -936,7 +947,7 @@ void dt_jog(int dir, int held)
         if (!held) { edit_key = (uint8_t)((edit_key + dir + 12) % 12); dirty = 1; }
         else if (dir > 0) edit_press(edit_key);
         else go(V_MENU);
-    } else if (view == V_CHECK || view == V_CHAN) {
+    } else if (live(view)) {
         if (held) { if (dir > 0) cal_pick(); else go(V_MENU); }
         else if (view == V_CHAN) chan_step(dir);
         else next_range(dir);
@@ -964,6 +975,9 @@ static void key_press(int k)
     case V_ABOUT: go(V_SET); sel = 2; return;
     case V_CHAN:
         if (k < 2) chan_step(k ? 1 : -1); else if (k == 2) cal_pick(); else go(V_MENU);
+        return;
+    case V_CABLE: case V_LOSS:
+        if (k < 2) next_range(k ? 1 : -1); else if (k == 2) cal_pick(); else go(V_MENU);
         return;
     case V_CHECK:
         if (k < 2) { next_range(k ? 1 : -1); return; }
