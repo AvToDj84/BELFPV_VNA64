@@ -272,13 +272,14 @@ static uint64_t cross(int i, int j)
 /* where the antenna works: the best point and up to 4 stretches with SWR <= 2 */
 #define NRANGE 4
 typedef struct { uint64_t lo, hi, best; float swr; } range_t;
-typedef struct { uint64_t best; float swr; int n; range_t r[NRANGE]; } res_t;
+typedef struct { uint64_t best; float swr; int n, full; range_t r[NRANGE]; } res_t;   /* full: points that reflect everything */
 static void find(res_t *R)
 {
     int n = sweep_cfg.points;
-    R->swr = INFINITY; R->best = 0; R->n = 0;
+    R->swr = INFINITY; R->best = 0; R->n = 0; R->full = 0;
     for (int i = 0; i < n; i++) {
         float s = swr_at(i);
+        if (isinf(s)) R->full++;
         if (s < R->swr) { R->swr = s; R->best = freq_at(i); }
         if (s > SWR_OK) continue;
         int l = i, imin = i; float smin = s;
@@ -562,7 +563,9 @@ static void draw_check(void)
 {
     res_t R; char b[64], *p; int row = 0, col = 0, row2 = 0, col2 = 0; float s, s2;
     find(&R);
-    if (isinf(R.swr)) { message(TR("Антени не видно", "No antenna"), TR("КСХ дуже високий. Перевірте роз'єм і діапазон.", "SWR is very high. Check connector, range.")); return; }
+    /* No antenna when most of the sweep reflects everything and nothing dips under 10:1, not only when every
+     * point does: one stray point under |G| 0.999 turned an open port into a full screen of nonsense */
+    if (2 * R.full > sweep_cfg.points && R.swr >= 10.0f) { message(TR("Антени не видно", "No antenna"), TR("КСХ дуже високий. Перевірте роз'єм і діапазон.", "SWR is very high. Check connector, range.")); return; }
     hero(&R);
     dt_text(14, 131, &dt_font_small, C->muted, DT_LEFT, R.n ? TR("ДЕ ПРАЦЮЄ (КСХ до 2)", "WORKS (SWR up to 2)") : TR("НІДЕ НЕМАЄ КСХ до 2", "NOWHERE UNDER SWR 2"));
     int y = ROW_Y;
