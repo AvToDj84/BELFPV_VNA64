@@ -1,3 +1,4 @@
+/* Modified 2026-12 for BELFPV_VNA64 (github.com/AvToDj84/BELFPV_VNA64). */
 /* FPV antenna screens on AetherVNA: menu, antenna check over a selectable
  * range, video channel table, port 1 calibration wizard. Screen toolkit, fonts
  * and wizard screen: DipStick by HamRadioDude.
@@ -894,18 +895,19 @@ static void draw_edit(void)
 static void draw_about(void)
 {
     char b[48];
-    dt_text(14, 36, &dt_font_big, C->accent_text, DT_LEFT, "MafiaVNA64");
+    dt_text(14, 36, &dt_font_big, C->accent_text, DT_LEFT, "BELFPV_VNA64");
     dt_text(14, 66, &dt_font_body, C->text, DT_LEFT, TR("Прошивка для LiteVNA 64", "Firmware for the LiteVNA 64"));
     add(add(b, TR("Версія: ", "Version: ")), GIT_VERSION); txt(14, 88, &dt_font_body, C->muted, DT_LEFT, b);
     add(add(b, TR("Зібрано: ", "Built: ")), __DATE__); txt(14, 108, &dt_font_body, C->muted, DT_LEFT, b);
     dt_hline(14, 138, DT_W - 28, 1, C->rule);
     dt_text(14, 150, &dt_font_small, C->muted, DT_LEFT, TR("САЙТ", "WEBSITE"));
-    dt_text(14, 168, &dt_font_body, C->text, DT_LEFT, "vtx.in.ua/mafiavna");
-    dt_text(14, 204, &dt_font_small, C->muted, DT_LEFT, TR("НА ОСНОВІ", "BASED ON"));
-    dt_text(14, 222, &dt_font_body, C->text, DT_LEFT, "AetherVNA " MDOT " AetherSDR");
-    dt_text(14, 244, &dt_font_body, C->text, DT_LEFT, "DipStick " MDOT " HamRadioDude");
-    dt_text(14, 280, &dt_font_small, C->muted, DT_LEFT, TR("ЛІЦЕНЗІЯ", "LICENSE"));
-    dt_text(14, 298, &dt_font_body, C->text, DT_LEFT, TR("GNU GPL 3.0 або новіша", "GNU GPL 3.0 or later"));
+    dt_text(14, 168, &dt_font_body, C->text, DT_LEFT, "github.com/AvToDj84/BELFPV_VNA64");
+    dt_text(14, 200, &dt_font_small, C->muted, DT_LEFT, TR("НА ОСНОВІ", "BASED ON"));
+    dt_text(14, 218, &dt_font_body, C->text, DT_LEFT, "MafiaVNA64 " MDOT " BUSHA");
+    dt_text(14, 238, &dt_font_body, C->text, DT_LEFT, "AetherVNA " MDOT " AetherSDR");
+    dt_text(14, 258, &dt_font_body, C->text, DT_LEFT, "DipStick " MDOT " HamRadioDude");
+    dt_text(14, 284, &dt_font_small, C->muted, DT_LEFT, TR("ЛІЦЕНЗІЯ", "LICENSE"));
+    dt_text(14, 302, &dt_font_body, C->text, DT_LEFT, TR("GNU GPL 3.0 або новіша", "GNU GPL 3.0 or later"));
     dt_text(14, 320, &dt_font_body, C->para, DT_LEFT, TR("Без жодних гарантій.", "No warranty."));
     {                                        /* the QR code of the project page: a white tile with a 2-module margin */
         const dt_qr_t *q = &dt_qr_site; int s = 3, side = (q->n + 4) * s, x = (DT_W - side) / 2, y = DT_KEYS_Y - 4 - side;

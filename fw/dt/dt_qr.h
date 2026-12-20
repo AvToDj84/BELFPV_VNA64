@@ -1,3 +1,4 @@
+/* Modified 2026-12 for BELFPV_VNA64 (github.com/AvToDj84/BELFPV_VNA64). */
 // The QR code of the project page, shown on the About screen
 // GPL v3 or later, same as NanoVNA-D.
 #pragma once
@@ -9,4 +10,4 @@ typedef struct {
   uint8_t stride;        // bytes per row
 } dt_qr_t;
 
-extern const dt_qr_t dt_qr_site;     // https://vtx.in.ua/mafiavna/
+extern const dt_qr_t dt_qr_site;     // https://github.com/AvToDj84/BELFPV_VNA64

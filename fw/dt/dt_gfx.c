@@ -1,3 +1,4 @@
+/* Modified 2026-12 for BELFPV_VNA64 (github.com/AvToDj84/BELFPV_VNA64). */
 /*
  * Dude Tested UI drawing layer, see dt_gfx.h
  * GPL v3 or later, same as NanoVNA-D.

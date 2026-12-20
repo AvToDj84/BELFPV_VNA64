@@ -2,6 +2,7 @@
  * markers, the menu tree, touch and jog input, and their console mirror.
  * Copyright (C) 2026 the AetherSDR project. SPDX-License-Identifier: GPL-3.0-or-later
  * Modified 2026-12 by BUSHA for MafiaVNA64.
+ * Modified 2026-12 for BELFPV_VNA64 (github.com/AvToDj84/BELFPV_VNA64).
  *
  * The menu tree follows the LiteVNA's published menu map (its names and
  * layout, so the unit is used the same way); the code is our own.
@@ -710,7 +711,7 @@ static int item_label(int a, char *b)
     case A_CRESETALL: put_s(p, confirming(a) ? "SURE?" : "RESET ALL"); return CK_NONE;
     case A_CAPPLY: put_s(p, "APPLY"); return cal_on && cal_valid() ? CK_ON : CK_OFF;
     case A_CENH: put_s(p, "ENH RESP"); return cal_enhanced ? CK_ON : CK_OFF;
-    case A_DIPSTICK: put_s(p, "MafiaVNA"); return CK_NONE;
+    case A_DIPSTICK: put_s(p, "BELFPV"); return CK_NONE;
     case A_TOUCHCAL: put_s(p, "TOUCH CAL"); return CK_NONE;
     case A_TOUCHTEST: put_s(p, "TOUCH TEST"); return CK_NONE;
     case A_SAVECFG: put_s(p, "SAVE CONFIG"); return CK_NONE;
@@ -1682,9 +1683,9 @@ static void info_show(void)
     mode = MODE_INFO;
     lcd_fill(0, 0, W, H, C_BG);
     char b[96], *p;
-    ftext(16, 12, "MafiaVNA64", &font_l, C_TEXT, C_BG, W);
+    ftext(16, 12, "BELFPV_VNA64", &font_l, C_TEXT, C_BG, W);
     ftext(16, 44, "firmware " GIT_VERSION ", built " __DATE__ " " __TIME__, &font_m, C_TEXT, C_BG, W);
-    ftext(16, 68, "github.com/BUSHA/MafiaVNA64  (GPL-3.0-or-later)", &font_m, C_DIM, C_BG, W);
+    ftext(16, 68, "github.com/AvToDj84/BELFPV_VNA64  (GPL-3.0-or-later)", &font_m, C_DIM, C_BG, W);
     ftext(16, 92, "Board: LiteVNA 64 (AT32F403A, 2x MAX2871, MS5351M, 24 MHz TCXO)", &font_s, C_DIM, C_BG, W);
     static const char hx[] = "0123456789abcdef";
     p = put_s(b, "MCU uid ");

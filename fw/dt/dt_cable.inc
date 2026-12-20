@@ -1,3 +1,4 @@
+/* Modified 2026-12 for BELFPV_VNA64 (github.com/AvToDj84/BELFPV_VNA64). */
 /* Cable loss: PORT 1, the far end of the cable open (or shorted). Included by dt_port.c.
  *
  * Ported from DipStick's Cable Check (HamRadioDude and contributors, GPL-3.0-or-later:

@@ -9,6 +9,6 @@ here=$(dirname "$0")
 make -C "$here/../fw" >/dev/null
 python3 "$here/con.py" bootloader
 sleep 4
-python3 "$FLASH_PY" --no-wait "$here/../fw/mafiavna64.bin" | tail -1
+python3 "$FLASH_PY" --no-wait "$here/../fw/belfpv_vna64.bin" | tail -1
 sleep 5
 python3 "$here/con.py" version

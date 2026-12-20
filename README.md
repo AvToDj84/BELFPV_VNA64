@@ -21,7 +21,9 @@ Firmware for the **LiteVNA 64** (Zeenko ZN-406, HW 64-0.3.2) for FPV antenna, ca
 - **Fixes:** a crash on a NaN sweep, and a failed THRU step losing the port 1 calibration.
 - **Upgrade note:** range 3 is 2.00-4.20 GHz. Calibrate it again after flashing.
 
-Build: as below; the binary is `fw/mafiavna64.bin` (released as `belfpv_vna64.bin`).
+Build: as below (`make -C fw`); the binary is `fw/belfpv_vna64.bin`. Releases are built by GitHub Actions with GNU Arm 15.2 when a version tag is pushed.
+
+Flash: take `belfpv_vna64-<version>.bin` from the [Releases](../../releases) and flash it with `bootload_firmware.py`, as described below. The web flasher on vtx.in.ua installs MafiaVNA64, not BELFPV_VNA64.
 
 ---
 

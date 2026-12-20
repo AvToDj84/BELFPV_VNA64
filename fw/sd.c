@@ -1,6 +1,7 @@
 /* AetherVNA firmware: microSD card in SPI mode, and a minimal FAT32.
  * Copyright (C) 2026 the AetherSDR project. SPDX-License-Identifier: GPL-3.0-or-later
  * Modified 2026-12 by BUSHA for MafiaVNA64.
+ * Modified 2026-12 for BELFPV_VNA64 (github.com/AvToDj84/BELFPV_VNA64).
  *
  * Written from the SD Association's Physical Layer Simplified Specification
  * (SPI mode: CMD0, CMD8, ACMD41, CMD58, CMD9/10, CMD16/17/24; SDSC cards are
@@ -556,7 +557,7 @@ int sd_save_touchstone(int two_port, int autoname, char *name)
     fw_t f; if (fw_open(&f)) return -2;
     int cal = cal_on && cal_valid();
     char b[160], *p;
-    p = s_put(b, "! MafiaVNA64 " GIT_VERSION " on a LiteVNA 64, ");
+    p = s_put(b, "! BELFPV_VNA64 " GIT_VERSION " on a LiteVNA 64, ");
     p = s_put(p, cal ? "calibrated (one-path SOLT)\r\n" : "UNCALIBRATED (raw ratios)\r\n");
     fw_str(&f, b);
     if (two_port) fw_str(&f, "! One-path instrument: S12 and S22 are not measured and are written as 0.\r\n");

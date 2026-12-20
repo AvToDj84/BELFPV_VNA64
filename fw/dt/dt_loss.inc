@@ -1,3 +1,4 @@
+/* Modified 2026-12 for BELFPV_VNA64 (github.com/AvToDj84/BELFPV_VNA64). */
 /* Loss / Gain: what gets from PORT 1 to PORT 2 (SMA attenuators, filters, pigtails), as corrected S21 in dB
  * over the chosen range. Included by dt_port.c.
  * Ideas from DipStick by HamRadioDude (GPL-3.0-or-later): commit 3c180cd (the PORT 2 screens need the THRU

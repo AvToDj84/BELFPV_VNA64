@@ -1,6 +1,7 @@
 /* AetherVNA firmware: display panel, text, screen capture, touch controller.
  * Copyright (C) 2026 the AetherSDR project. SPDX-License-Identifier: GPL-3.0-or-later
  * Modified 2026-12 by BUSHA for MafiaVNA64.
+ * Modified 2026-12 for BELFPV_VNA64 (github.com/AvToDj84/BELFPV_VNA64).
  *
  * Written from the MIPI DCS command set (the ST7796S/ILI9488 family the
  * panel answered to in the probe tests), the TSC2046 datasheet (the HR2046
@@ -293,7 +294,7 @@ void lcd_test_card(void)
     text(W - 6 - text_w("TOP RIGHT", 2), 6, "TOP RIGHT", 0xFFFF, 0x0000, 2);
     text(6, H - 22, "BOTTOM LEFT", 0xFFFF, 0x0000, 2);
     text(W - 6 - text_w("BOTTOM RIGHT", 2), H - 22, "BOTTOM RIGHT", 0xFFFF, 0x0000, 2);
-    text(130, 40, "MafiaVNA64 test card", 0xFFE0, 0x0000, 2);
+    text(130, 40, "BELFPV_VNA64 test card", 0xFFE0, 0x0000, 2);
     static const char hx[] = "0123456789ABCDEF";
     char b[64], *p = put_s(b, "madctl 0x");
     *p++ = hx[madctl >> 4]; *p++ = hx[madctl & 15]; *p = 0;

@@ -1,3 +1,4 @@
+/* Modified 2026-12 for BELFPV_VNA64 (github.com/AvToDj84/BELFPV_VNA64). */
 /*
  * Dude Tested UI screens, see dt_screens.h
  * Portrait 320 x 480. GPL v3 or later, same as NanoVNA-D.
@@ -79,7 +80,7 @@ static void status_bar(const dt_model_t *m) {
   char buf[8];
   int x = 0, h = DT_STATUS_H;
   dt_rect(0, 0, 26, h - 1, T->accent);
-  dt_text(13, 4, &dt_font_bodyb, T->on_accent, DT_CENTER, "MV");
+  dt_text(13, 4, &dt_font_bodyb, T->on_accent, DT_CENTER, "BF");   // BELFPV_VNA64
   x = 26;
   int w = dt_text_width(&dt_font_small, m->title) + 14;
   dt_text(x + 7, 5, &dt_font_small, T->accent_text, DT_LEFT, m->title);

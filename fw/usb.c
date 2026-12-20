@@ -1,6 +1,7 @@
 /* AetherVNA firmware: USB CDC-ACM console (polled), from the probe firmware.
  * Copyright (C) 2026 the AetherSDR project. SPDX-License-Identifier: GPL-3.0-or-later
  * Modified 2026-12 by BUSHA for MafiaVNA64.
+ * Modified 2026-12 for BELFPV_VNA64 (github.com/AvToDj84/BELFPV_VNA64).
  * Written from the AT32F403A reference manual (USBFS) and the USB 2.0 / CDC 1.2
  * specifications. A received line is held until the main loop takes it, so a
  * long command can keep servicing USB without commands nesting. */
@@ -36,7 +37,7 @@ static const uint8_t cfg_desc[67] = {
     7, 5, 0x02, 0x02, DATA_SIZE, 0, 0,                 /* EP2 OUT bulk */
     7, 5, 0x81, 0x02, DATA_SIZE, 0, 0,                 /* EP1 IN bulk */
 };
-static const char *const strings[] = { "BUSHA", "MafiaVNA64" };
+static const char *const strings[] = { "BELFPV", "BELFPV_VNA64" };
 
 static uint8_t line_coding[7] = { 0x00, 0xC2, 0x01, 0x00, 0, 0, 8 };
 static const uint8_t *ep0_data; static uint16_t ep0_left; static uint8_t ep0_zlp;

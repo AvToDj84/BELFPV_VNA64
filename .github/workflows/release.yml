@@ -1,4 +1,5 @@
 name: Release
+# Modified 2026-12 for BELFPV_VNA64.
 
 # Pushing a tag like v0.1.1 builds the firmware and publishes a GitHub Release.
 # A tag with a dash (v0.1.1-test) is published as a pre-release.
@@ -33,18 +34,18 @@ jobs:
         run: |
           arm-none-eabi-gcc --version | head -1
           make -C fw
-          arm-none-eabi-size fw/mafiavna64.elf
+          arm-none-eabi-size fw/belfpv_vna64.elf
 
       - name: Check the version inside the image
         run: |
           # fails the release unless the image carries exactly the tag name
-          grep -aqF "MafiaVNA64 ${GITHUB_REF_NAME} " fw/mafiavna64.bin \
+          grep -aqF "BELFPV_VNA64 ${GITHUB_REF_NAME} " fw/belfpv_vna64.bin \
             || { echo "tag ${GITHUB_REF_NAME} not found in the image (dirty tree or wrong checkout?)"; exit 1; }
 
       - name: Name the files
         run: |
-          cp fw/mafiavna64.bin "mafiavna64-${GITHUB_REF_NAME}.bin"
-          sha256sum "mafiavna64-${GITHUB_REF_NAME}.bin" > "mafiavna64-${GITHUB_REF_NAME}.bin.sha256"
+          cp fw/belfpv_vna64.bin "belfpv_vna64-${GITHUB_REF_NAME}.bin"
+          sha256sum "belfpv_vna64-${GITHUB_REF_NAME}.bin" > "belfpv_vna64-${GITHUB_REF_NAME}.bin.sha256"
 
       - name: Publish the Release
         env:
@@ -57,5 +58,5 @@ jobs:
           notes="docs/release-notes/${GITHUB_REF_NAME}.md"
           if [ -f "$notes" ]; then n="--notes-file $notes"; else n="--generate-notes"; fi
           gh release create "$GITHUB_REF_NAME" $flags --verify-tag $n \
-            --title "MafiaVNA64 ${GITHUB_REF_NAME}" \
-            "mafiavna64-${GITHUB_REF_NAME}.bin" "mafiavna64-${GITHUB_REF_NAME}.bin.sha256"
+            --title "BELFPV_VNA64 ${GITHUB_REF_NAME}" \
+            "belfpv_vna64-${GITHUB_REF_NAME}.bin" "belfpv_vna64-${GITHUB_REF_NAME}.bin.sha256"

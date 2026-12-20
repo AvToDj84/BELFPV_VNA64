@@ -1,6 +1,7 @@
 /* AetherVNA firmware: text console.
  * Copyright (C) 2026 the AetherSDR project. SPDX-License-Identifier: GPL-3.0-or-later
  * Modified 2026-12 by BUSHA for MafiaVNA64.
+ * Modified 2026-12 for BELFPV_VNA64 (github.com/AvToDj84/BELFPV_VNA64).
  *
  * Command names, arguments and output formats of the measurement commands
  * follow NanoVNA-D (github.com/DiSlord/NanoVNA-D, main.c: scan, data,
@@ -90,8 +91,8 @@ static int set_sweep(uint64_t start, uint64_t stop, int points)
 static void cmd_info(void)
 {
     con_puts("Board: LiteVNA 64 (AT32F403A, MAX2871 x2, MS5351M, 24 MHz TCXO)\r\n");
-    con_puts("Firmware: MafiaVNA64 " GIT_VERSION " built " __DATE__ " " __TIME__ "\r\n");
-    con_puts("Source: github.com/BUSHA/MafiaVNA64 (GPL-3.0-or-later), based on AetherVNA\r\n");
+    con_puts("Firmware: BELFPV_VNA64 " GIT_VERSION " built " __DATE__ " " __TIME__ "\r\n");
+    con_puts("Source: github.com/AvToDj84/BELFPV_VNA64 (GPL-3.0-or-later), based on MafiaVNA64 and AetherVNA\r\n");
     con_puts("MCU: idcode 0x"); con_hex(DBG_IDCODE, 8); con_puts(" flash "); con_udec(F_SIZE); con_puts(" KB uid ");
     con_hex(UID(2), 8); con_hex(UID(1), 8); con_hex(UID(0), 8); nl();
     con_puts("Clock: "); con_puts(clock_on_tcxo() ? "TCXO (HEXT, PLL x2)" : "internal (HICK)"); nl();
@@ -212,7 +213,7 @@ void console_line(char *line)
     if (!argc_) return;
     const char *c = argv_[0];
     if (streq(c, "help")) cmd_help();
-    else if (streq(c, "version")) { con_puts("MafiaVNA64 " GIT_VERSION " " __DATE__ " " __TIME__ "\r\n"); }
+    else if (streq(c, "version")) { con_puts("BELFPV_VNA64 " GIT_VERSION " " __DATE__ " " __TIME__ "\r\n"); }
     else if (streq(c, "info")) cmd_info();
     else if (streq(c, "remote")) {                   /* the web page: capture and tap know the DipStick screens */
         if (argc_ == 1) con_puts("remote 1\r\n"); else ui_remote(argc_, argv_);
