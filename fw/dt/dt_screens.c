@@ -108,7 +108,7 @@ static void status_bar(const dt_model_t *m) {
     dt_vline(r, 0, h, 1, T->border);
   }
   if (m->cal >= 0) {
-    const char *s = m->cal == 3 ? TR("КАЛ+PIG", "CAL+PIG") : m->cal == 2 ? "STARTER" : m->cal ? TR("КАЛ ОК", "CAL OK") : TR("БЕЗ КАЛ", "NO CAL");
+    const char *s = m->cal == 5 ? TR("КАЛ ЗБІЙ", "CAL BAD") : m->cal == 4 ? TR("КАЛ СТАРА", "CAL OLD") : m->cal == 3 ? TR("КАЛ+PIG", "CAL+PIG") : m->cal == 2 ? "STARTER" : m->cal ? TR("КАЛ ОК", "CAL OK") : TR("БЕЗ КАЛ", "NO CAL");
     w = dt_text_width(&dt_font_small, s) + 12;
     r -= w;
     dt_text(r + 6, 5, &dt_font_small, m->cal == 1 ? T->text : m->cal == 3 ? T->accent_text : T->warn, DT_LEFT, s);

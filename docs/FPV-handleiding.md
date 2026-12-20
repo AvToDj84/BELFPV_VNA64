@@ -24,6 +24,8 @@ De **statusbalk** bovenaan toont het scherm, het bereik of de tabel, en de kalib
 - **CAL OK:** gekalibreerd;
 - **NO CAL:** niet gekalibreerd;
 - **CAL+PIG:** gekalibreerd, en er wordt een pigtail weggerekend (hoofdstuk 7).
+- **CAL OLD** *(nieuw)*: de temperatuur van het apparaat is sinds het kalibreren verschoven (meer dan ongeveer 5 °C). Metingen op 5,8 GHz kunnen afwijken: kalibreer opnieuw als het apparaat warm is.
+- **CAL BAD** *(nieuw)*: de kalibratie geeft onmogelijke waarden (|Γ| boven 1,15 op 4 of meer punten: geen antenne of kabel kaatst meer terug dan erin gaat). Komt vaak na opwarmen of door een losse standaard. Elke meting is verdacht: kalibreer opnieuw. In het hoofdmenu staat bij Calibrate dan "redo".
 
 ## 2. Hoofdmenu
 

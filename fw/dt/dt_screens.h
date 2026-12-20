@@ -41,7 +41,7 @@ typedef struct {
   // status bar
   const char *title;           // e.g. "ANTENNA"
   const char *band;            // the range, or NULL
-  int8_t cal;                  // 1 ok, 0 none, -1 not shown
+  int8_t cal;                  // 1 ok, 0 none, -1 not shown, 2 starter, 3 +PIG, 4 old (temperature), 5 bad (|G| > 1.15)
   uint8_t help;                // a help page exists: tap the title for it
   uint8_t z75;                 // 75 ohm reference in use
   int8_t battery;              // percent, -1 unknown

@@ -300,15 +300,36 @@ static cpx pig_strip(cpx g, uint64_t f)      /* G at the antenna = G measured / 
     g = c_mul(g, turn(4.0f * 3.14159265f * ghz * pig.tau_ns - pig.phi0));
     return c_mk(g.re * s, g.im * s);
 }
-static int gamma_at(int i, cpx *g)
+static int corr_at(int i, cpx *g)            /* the calibrated reflection at PORT 1, no pigtail taken off */
 {
     cpx m = pts[i].s11, e[6];
     *g = m;
     if (!terms_at(i, e)) return 0;
     *g = c_div(c_sub(m, e[0]), c_sub(c_mul(m, e[1]), e[2]));
+    return 1;
+}
+static int gamma_at(int i, cpx *g)
+{
+    if (!corr_at(i, g)) return 0;
     if (pig_here()) *g = pig_strip(*g, freq_at(i));
     return 1;
 }
+
+/* A calibration that no longer fits. BAD: |G| over 1.15 cannot come from a passive part (antenna, cable,
+ * open port), so at 4 or more points of a sweep the error terms are off: the unit warmed up, a standard
+ * was loose. On the unit, a cable that read 0.7-0.9 below 5.5 GHz read 0.1-2.0 above it, with "temp moved".
+ * OLD: the MCU sensor moved over CAL_OLD_MV since calibrating (vna.c's own warning, 4 mV, is for
+ * 0.02 dB at the low end; 20 mV is a few degrees, what shows at 5.8 GHz). */
+#define CAL_OLD_MV 20.0f
+static uint8_t cal_bad;
+static void cal_check(void)
+{
+    int n = 0; cpx g;
+    for (int i = 0; i < sweep_cfg.points && n < 4; i++)
+        if (corr_at(i, &g) && c_abs2(g) > 1.15f * 1.15f) n++;
+    if ((n >= 4) != cal_bad) { cal_bad = (uint8_t)(n >= 4); dirty = 1; }
+}
+static int cal_old(void) { float d; return cal_temp_delta(&d) == 0 && (d > CAL_OLD_MV || d < -CAL_OLD_MV); }
 
 static float swr_of(cpx g)
 {
@@ -472,6 +493,7 @@ static void model(dt_model_t *M)
     memset(M, 0, sizeof *M);
     M->theme = 0; M->battery = batt_shown; M->usb = (uint8_t)usb_linked(); M->cal = (int8_t)cal_ok(); M->sel = sel;
     if (M->cal == 1 && live(view) && pig_here()) M->cal = 3;   /* CAL+PIG: the pigtail is taken off */
+    if (M->cal == 1 || M->cal == 3) { if (cal_bad) M->cal = 5; else if (cal_old()) M->cal = 4; }   /* CAL BAD, CAL OLD */
     const char *back = TR("НАЗАД", "BACK"), *menu = TR("МЕНЮ", "MENU"), *cal = TR("КАЛ", "CAL");
     dt_item_t *it = M->items; const char **k = M->keys;
     M->screen = DT_SCR_MENU;
@@ -484,7 +506,7 @@ static void model(dt_model_t *M)
         it[2].label = TR("Таблиця каналів", "Channel table");                 it[2].value = chan_name();
         it[3].label = TR("Втрати кабелю", "Cable loss");            it[3].value = "PORT 1 " MDOT " S11";
         it[4].label = TR("Втрати / підсилення", "Loss / Gain");      it[4].value = "PORT 2 " MDOT " S21";
-        it[5].label = TR("Калібрування", "Calibrate");          it[5].value = M->cal ? TR("готово", "done") : TR("потрібно", "needed");
+        it[5].label = TR("Калібрування", "Calibrate");          it[5].value = M->cal >= 4 ? TR("повторити", "redo") : M->cal ? TR("готово", "done") : TR("потрібно", "needed");
         it[6].label = TR("Налаштування", "Settings");
         it[7].label = "AetherVNA";
         M->n_items = 9; M->head = DT_HEAD_H;
@@ -996,6 +1018,7 @@ void dt_poll(void)
     if (sweep_count != seen) {
         seen = sweep_count; have = 1;
         if (live(view)) dirty = 1;
+        if (live(view)) cal_check();
         if (view == V_AUTO && auto_state == AUTO_SCAN) auto_sweep_done();
         else if (view == V_AUTO && auto_state == AUTO_NOCAL && cal_ok()) auto_start();   /* back from calibrating the band: search again */
     }
@@ -1065,7 +1088,7 @@ static int open_short_alike(void)
 static void cal_finish(void)
 {
     saved_cfg = sweep_cfg;                 /* the VNA screen returns on the calibrated range */
-    view = V_CALDONE; sel = 0; save_state = 0; dirty = 1;
+    view = V_CALDONE; sel = 0; save_state = 0; cal_bad = 0; dirty = 1;
 }
 static void cal_advance(void)
 {

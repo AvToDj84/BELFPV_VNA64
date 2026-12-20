@@ -22,6 +22,8 @@ The **status bar** at the top shows the screen, the range or table, and the cali
 - **CAL OK:** calibrated;
 - **NO CAL:** not calibrated;
 - **CAL+PIG:** calibrated, with a pigtail being taken off (section 7).
+- **CAL OLD** *(new)*: the unit's temperature moved since calibrating (more than about 5 °C). Readings at 5.8 GHz may be off: calibrate again once the unit is warm.
+- **CAL BAD** *(new)*: the calibration gives impossible readings (|Γ| over 1.15 at 4 or more points: no antenna or cable can reflect more than it gets). Typical after warming up or with a loose standard. Every reading is suspect: calibrate again. In the main menu, Calibrate then says "redo".
 
 ## 2. Main menu
 
