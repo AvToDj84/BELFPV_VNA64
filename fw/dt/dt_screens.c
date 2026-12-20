@@ -291,7 +291,7 @@ static void build_list(const dt_model_t *m, int row_h) {
 #define G_W 296
 #define G_H 92
 
-static const char *const cal_part[3] = {"OPEN", "SHORT", "LOAD"};
+static const char *const cal_part[4] = {"OPEN", "SHORT", "LOAD", "THRU"};
 
 #if defined(DT_HOST_PORT_ARROW)
 #include "dt_port_arrow.h"   // the host's own picture of its ports: port_arrow() and DT_PORT1_HINT
@@ -330,8 +330,26 @@ static void cal_header(const dt_model_t *m, int y, const char *right) {
 
 static void build_cal_step(const dt_model_t *m) {
   char b[160], step[24];   // longest line: "Step 2 needs the SHORT. Check the part on PORT 1 and measure again." (68 with the NUL)
+  char *p;
+  if (m->cal_thru) {
+    // The THRU step (from DipStick 3c180cd, 55cb9a4): the cable as a picture, an arrow at each port
+    // (PORT 2 top left, PORT 1 top right, as port_arrow() draws them), joined below
+    static const int16_t arrow1[] = {281, 2, 305, 32, 291, 32, 291, 84, 271, 84, 271, 32, 257, 32};
+    static const int16_t arrow2[] = {61, 2, 85, 32, 71, 32, 71, 84, 51, 84, 51, 32, 37, 32};
+    dt_poly(arrow1, 7, T->accent);
+    dt_poly(arrow2, 7, T->accent);
+    dt_rect(71, 70, 200, 14, T->accent);
+    dt_text(92, 22, &dt_font_big, T->accent_text, DT_LEFT, "PORT 2");
+    dt_text(250, 22, &dt_font_big, T->accent_text, DT_RIGHT, "PORT 1");
+    dt_text(DT_W / 2, 50, &dt_font_small, T->muted, DT_CENTER, TR("з'єднані кабелем", "joined by a cable"));
+    cal_header(m, 92, TR("НЕОБОВ'ЯЗКОВО", "OPTIONAL"));
+    dt_text(18, 126, &dt_font_title, T->strong, DT_LEFT, TR("Поставте THRU", "Connect the THRU"));   // the title font has these letters only
+    wrap(18, 168, DT_W - 36, &dt_font_body, T->para,
+         TR("З'єднайте PORT 1 і PORT 2 кабелями, якими будете міряти, без нічого між ними. Потім ВИМІРЯТИ.",
+            "Join PORT 1 to PORT 2 with the cables you will measure with, nothing between. Then MEASURE."), 18);
+  } else {
   port_arrow();
-  char *p = cat(step, TR("КРОК ", "STEP ")); p = dt_fmt_uint(p, m->cal_step + 1); cat(p, TR(" / 3", " OF 3"));
+  p = cat(step, TR("КРОК ", "STEP ")); p = dt_fmt_uint(p, m->cal_step + 1); cat(p, TR(" / 3", " OF 3"));
   cal_header(m, 92, dt_strdup(step));
   p = cat(b, TR("Поставте ", "Attach the ")); cat(p, cal_part[m->cal_step]);
   dt_text(18, 126, &dt_font_title, T->strong, DT_LEFT, dt_strdup(b));
@@ -342,8 +360,9 @@ static void build_cal_step(const dt_model_t *m) {
     p = cat(b, TR("Замініть на ", "Swap in the ")); p = cat(p, cal_part[m->cal_step]); cat(p, TR(" на PORT 1 і натисніть ВИМІРЯТИ.", " on PORT 1, then press MEASURE."));
     wrap(18, 168, DT_W - 36, &dt_font_body, T->para, dt_strdup(b), 18);
   }
+  }
   int y = 224, rh = 38;
-  for (int i = 0; i < 3; i++, y += rh) {
+  for (int i = 0; i < (m->cal_thru ? 4 : 3); i++, y += rh) {
     char n[2] = {(char)('1' + i), 0};
     bool cur = (i == m->cal_step), done = (m->cal_done_mask >> i) & 1;
     if (cur) highlight(y, rh, m->cal_warn ? T->warn : T->accent);
@@ -353,7 +372,8 @@ static void build_cal_step(const dt_model_t *m) {
     if (cur && m->cal_busy)
       dt_text(DT_W - 14, y + (rh - dt_font_small.height) / 2, &dt_font_small, T->accent_text, DT_RIGHT, TR("вимірюю...", "measuring..."));
     else if (cur && m->cal_warn)
-      dt_text(DT_W - 14, y + (rh - dt_font_small.height) / 2, &dt_font_small, T->warn, DT_RIGHT, TR("перевірте", "check part"));
+      dt_text(DT_W - 14, y + (rh - dt_font_small.height) / 2, &dt_font_small, T->warn, DT_RIGHT,
+              m->cal_thru ? TR("немає сигналу", "no signal") : TR("перевірте", "check part"));
     else if (cur) {
       dt_text(DT_W - 14, y + (rh - dt_font_small.height) / 2, &dt_font_small, T->accent_text, DT_RIGHT, TR("зараз", "now"));
       tri_right(DT_W - 48, y + rh / 2, 5, T->accent_text);
@@ -364,6 +384,26 @@ static void build_cal_step(const dt_model_t *m) {
       dt_text(DT_W - 14, y + (rh - dt_font_small.height) / 2, &dt_font_small, T->muted, DT_RIGHT, "50 " OHM);
   }
   y += 18;
+  if (m->cal_thru) {                                  // four rows leave room for two lines, not for the box (DipStick 3c180cd)
+    if (m->cal_warn) {
+      int16_t t[6] = {28, (int16_t)y, 40, (int16_t)(y + 22), 16, (int16_t)(y + 22)};
+      dt_poly(t, 3, T->warn);
+      dt_rect(27, y + 8, 2, 7, T->bg);
+      dt_rect(27, y + 17, 2, 2, T->bg);
+      dt_text(50, y - 2, &dt_font_bodyb, T->warn, DT_LEFT, TR("PORT 2 НІЧОГО НЕ ЧУЄ", "PORT 2 HEARS NOTHING"));
+      p = cat(b, TR("Під'єднайте кабель до обох портів або ", "Put the cable on both ports, or ")); p = cat(p, m->keys[0] ? m->keys[0] : ""); cat(p, ".");   // SKIP, or BACK
+      wrap(50, y + 16, DT_W - 64, &dt_font_body, T->para, dt_strdup(b), 17);
+    } else {
+      dt_frame(18, y + 2, 20, 20, 2, T->muted);
+      dt_rect(27, y + 6, 2, 2, T->muted);
+      dt_rect(27, y + 10, 2, 8, T->muted);
+      wrap(50, y, DT_W - 68, &dt_font_body, T->muted,
+           TR("Лише для екрана Втрати / підсилення. Інші екрани працюють і без нього.",
+              "For the Loss / Gain screen only. The other screens work without it."), 18);
+    }
+    soft_keys(m);
+    return;
+  }
   if (m->cal_warn) {
     int bh = 86;
     dt_frame(14, y, DT_W - 28, bh, 2, T->warn);

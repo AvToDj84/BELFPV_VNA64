@@ -55,7 +55,8 @@ typedef struct {
   uint8_t head;          // the first row is this much taller
   const char *note;            // description under the list
   // calibration
-  uint8_t cal_step;            // 0 open, 1 short, 2 load
+  uint8_t cal_step;            // 0 open, 1 short, 2 load, 3 thru (with cal_thru)
+  uint8_t cal_thru;            // the THRU step: PORT 1 joined to PORT 2, optional; cal_warn 1 = PORT 2 hears nothing
   uint8_t cal_done_mask;       // bit per finished step
   uint8_t cal_warn;            // 0 none, else what the part reads like: 1 open, 2 short, 3 load; 4 the OPEN step was a load
   uint8_t cal_busy;            // measuring now
