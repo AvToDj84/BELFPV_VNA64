@@ -82,9 +82,9 @@ static const chan_tab_t chans[] = {
 };
 #define NCHAN ((int)(sizeof chans / sizeof chans[0]))
 
-enum { V_MENU, V_CHECK, V_CHAN, V_RANGES, V_EDIT, V_CAL, V_CALDONE, V_SET, V_SAVEASK, V_ABOUT, V_CABLE, V_LOSS };
+enum { V_MENU, V_CHECK, V_CHAN, V_RANGES, V_EDIT, V_CAL, V_CALDONE, V_SET, V_SAVEASK, V_ABOUT, V_CABLE, V_LOSS, V_AUTO };
 /* the screens that measure: they sweep, follow the jog through the ranges and open the calibration */
-static int live(int v) { return v == V_CHECK || v == V_CHAN || v == V_CABLE || v == V_LOSS; }
+static int live(int v) { return v == V_CHECK || v == V_CHAN || v == V_CABLE || v == V_LOSS || v == V_AUTO; }
 #ifndef GIT_VERSION                          /* the host simulator */
 #define GIT_VERSION "sim"
 #endif
@@ -92,6 +92,10 @@ static uint8_t save_state, usb_was;             /* 0 not saved, 1 saved, 2 faile
 static uint8_t saved_slot;                      /* the slot the last save went to */
 static char saved_buf[40];                     /* "saved, slot N" (Ukrainian: 2 bytes a letter) */
 static uint8_t cal_step, cal_done, cal_warn, cal_busy, cal_from, cal_slot;
+enum { AUTO_SCAN = 1, AUTO_NODIP, AUTO_NOCAL, AUTO_NONE };
+static uint8_t auto_state, auto_note;   /* auto_note: the screen Auto opened shows what it found, until the next input */
+static void auto_start(void); static void auto_sweep_done(void); static void auto_cancel(void);
+static void draw_auto(void); static const char *auto_text(void);
 static uint8_t cal_thru_only;                  /* the wizard opened on the THRU step, for the port 1 calibration in memory */
 static uint8_t active, view, sel, have, dirty;
 static uint32_t seen;
@@ -394,12 +398,12 @@ static uint32_t dip_mhz(void)
     for (int i = 0; i < sweep_cfg.points; i++) { float v = swr_at(i); if (v >= 1.0f && v < bs) { bs = v; b = i; } }
     return b < 0 ? 0 : (uint32_t)((sweep_cfg.start + (uint64_t)b * step_hz()) / MHZ);
 }
-static void chan_auto(void)
+/* the table for the range: the only one that fits, else the one around dip d (MHz), else the nearest to it */
+static void chan_pick(uint32_t d)
 {
-    unsigned m = chan_fit();
+    unsigned m = chan_fit(); uint32_t bd = UINT32_MAX;
     if (!m) return;
     if (!(m & (m - 1))) { for (int i = 0; i < NCHAN; i++) if (m >> i & 1) chan_i = (uint8_t)i; return; }
-    uint32_t d = dip_mhz(), bd = UINT32_MAX;
     if (!d) { if (!(m >> chan_i & 1)) for (int i = NCHAN - 1; i >= 0; i--) if (m >> i & 1) chan_i = (uint8_t)i; return; }
     for (int i = 0; i < NCHAN; i++) {        /* the table around the dip, else the nearest one */
         if (!(m >> i & 1)) continue;
@@ -407,6 +411,7 @@ static void chan_auto(void)
         if (e < bd) { bd = e; chan_i = (uint8_t)i; }
     }
 }
+static void chan_auto(void) { chan_pick(dip_mhz()); }
 /* the jog or the arrow keys on the table screen: only when the range does not pick one table */
 static void chan_step(int d)
 {
@@ -427,6 +432,7 @@ static void model(dt_model_t *M)
     switch (view) {
     case V_MENU:
         M->title = TR("ГОЛОВНЕ МЕНЮ", "MAIN MENU");
+        it->label = TR("Авто: знайти діапазон", "Auto: find the band"); it++;
         it[0].label = TR("Перевірка антени", "Antenna Check");
         it[1].label = TR("Діапазон", "Range");                  it[1].value = range_name(range_i);
         it[2].label = TR("Таблиця каналів", "Channel table");                 it[2].value = chan_name();
@@ -435,7 +441,7 @@ static void model(dt_model_t *M)
         it[5].label = TR("Калібрування", "Calibrate");          it[5].value = M->cal ? TR("готово", "done") : TR("потрібно", "needed");
         it[6].label = TR("Налаштування", "Settings");
         it[7].label = "AetherVNA";
-        M->n_items = 8; M->head = DT_HEAD_H;
+        M->n_items = 9; M->head = DT_HEAD_H;
         break;
     case V_RANGES:
         M->screen = DT_SCR_LIST; M->title = TR("ДІАПАЗОНИ", "RANGES"); M->numbered = 1;
@@ -499,6 +505,7 @@ static void model(dt_model_t *M)
     default: {                               /* the live screens: no list, only status bar and keys */
         int n = 0;
         M->screen = DT_SCR_LIST;
+        if (view == V_AUTO) { M->title = TR("АВТО", "AUTO"); M->band = range_name(range_i); k[n++] = auto_state == AUTO_NOCAL ? cal : menu; if (auto_state == AUTO_NOCAL) k[n++] = menu; break; }
         M->title = view == V_CHAN ? TR("КАНАЛИ", "CHANNEL TABLE") : view == V_CABLE ? TR("КАБЕЛЬ", "CABLE LOSS")
                  : view == V_LOSS ? TR("ВТРАТИ", "LOSS / GAIN") : TR("АНТЕНА", "ANTENNA");   /* Ukrainian titles fit beside the widest range */
         M->band = view == V_CHAN ? chan_name() : range_name(range_i);
@@ -528,7 +535,8 @@ static void hero(const res_t *R)
     char b[48], *p;
     int ghz = R->best >= 1000000000u;
     dt_rect(0, 22, DT_W, 104, C->panel); dt_rect(0, 22, 6, 104, swr_color(R->swr));
-    dt_text(14, 28, &dt_font_small, C->muted, DT_LEFT, TR("НАЙКРАЩА ЧАСТОТА", "BEST FREQUENCY"));
+    if (auto_note) txt(14, 28, &dt_font_small, C->accent_text, DT_LEFT, auto_text());
+    else dt_text(14, 28, &dt_font_small, C->muted, DT_LEFT, TR("НАЙКРАЩА ЧАСТОТА", "BEST FREQUENCY"));
     dt_fmt_fixed(b, (float)(R->best / 1000) / (ghz ? 1e6f : 1e3f), ghz ? 3 : 1);
     txt(12, 36, &dt_font_huge, C->strong, DT_LEFT, b);
     dt_text(DT_W - 14, 70, &dt_font_big, C->muted, DT_RIGHT, ghz ? TR("ГГц", "GHz") : TR("МГц", "MHz"));
@@ -747,7 +755,8 @@ static void draw_chan(void)
     int rows = T->rows; char b[48];
     pick_t P[3]; int np = best_n(T, P, 3);
     uint16_t best = np ? P[0].f : 0;
-    dt_text(14, 30, &dt_font_small, C->muted, DT_LEFT, TR("НАЙКРАЩИЙ КАНАЛ", "BEST CHANNEL"));
+    if (auto_note) txt(14, 30, &dt_font_small, C->accent_text, DT_LEFT, auto_text());
+    else dt_text(14, 30, &dt_font_small, C->muted, DT_LEFT, TR("НАЙКРАЩИЙ КАНАЛ", "BEST CHANNEL"));
     if (best) {
         char *q = b; channel_str(b, P[0].r, P[0].c, best, P[0].s, T->names); while (*q) q++;
         q = add(q, " " MDOT " "); power_str(q, P[0].s, 0);   /* into the antenna on the best channel */
@@ -852,7 +861,8 @@ static void draw_extra(void)
     if (view == V_ABOUT) { draw_about(); return; }
     if (view == V_EDIT) { draw_edit(); return; }
     if (!live(view)) return;
-    if (!cal_ok()) { message(TR("Спочатку калібрування", "Calibrate first"), TR("Натисніть КАЛ або тримайте вправо", "Press CAL or hold right")); return; }
+    if (view == V_AUTO) { draw_auto(); return; }
+    if (!cal_ok()) { if (auto_note) txt(DT_W / 2, 150, &dt_font_small, C->accent_text, DT_CENTER, auto_text()); message(TR("Спочатку калібрування", "Calibrate first"), TR("Натисніть КАЛ або тримайте вправо", "Press CAL or hold right")); return; }
     if (!have) { message(TR("Вимірюю...", "Sweeping..."), ""); return; }
     if (view == V_CHECK) draw_check(); else if (view == V_CABLE) draw_cable(); else if (view == V_LOSS) draw_loss(); else draw_chan();
 }
@@ -926,6 +936,8 @@ void dt_poll(void)
     if (sweep_count != seen) {
         seen = sweep_count; have = 1;
         if (live(view)) dirty = 1;
+        if (view == V_AUTO && auto_state == AUTO_SCAN) auto_sweep_done();
+        else if (view == V_AUTO && auto_state == AUTO_NOCAL && cal_ok()) auto_start();   /* back from calibrating the band: search again */
     }
     if (dirty) { dirty = 0; render(); }
 }
@@ -1095,8 +1107,92 @@ static void next_range(int d)                /* skips the custom ones not set */
     do i = (i + d + NR) % NR; while (i >= NPRE && !custom[i - NPRE].hi);
     range_i = (uint8_t)i; keep_save(); go(view == V_CABLE || view == V_LOSS ? view : V_CHECK);
 }
+/* ---------- one-press Auto: which FPV band is this antenna for? ----------
+ * Sweeps "All frequencies" when it is calibrated (one coarse sweep, enough to find the band), else every
+ * calibrated FPV preset (1.0-2.0, 2.0-4.2, 4.9-6.3 GHz) one after the other. The deepest dip under SWR 3
+ * picks the range, which is kept as if chosen by hand; its channel table opens, or Antenna Check when
+ * no table fits. A second dip under SWR 2 in another band (a dual-band antenna) is named. Nothing changes
+ * when Auto finds no dip or is cancelled. */
+#define AUTO_FPV 2                           /* the first FPV preset; 50-1000 MHz has no table yet */
+static uint8_t auto_list[NPRE], auto_n, auto_k, auto_orig, auto_also;
+static float auto_s[NPRE]; static uint16_t auto_f[NPRE];  /* per preset: the lowest SWR seen and its MHz */
+static void auto_next(void);
+static void auto_start(void)
+{
+    auto_orig = range_i; auto_n = auto_k = 0; auto_note = 0;
+    for (int k = 0; k < NPRE; k++) { auto_s[k] = 3.0f; auto_f[k] = 0; }
+    if (range_cal(0)) auto_list[auto_n++] = 0;
+    else for (int k = AUTO_FPV; k < NPRE; k++) if (range_cal(k)) auto_list[auto_n++] = (uint8_t)k;
+    auto_state = auto_n ? AUTO_SCAN : AUTO_NONE;
+    if (auto_n) auto_next(); else go(V_AUTO);
+}
+static void auto_cancel(void)
+{
+    if (auto_state) range_i = auto_orig;     /* only a finished Auto keeps its range */
+    auto_state = 0; go(V_MENU);
+}
+static void auto_finish(void)
+{
+    int b = -1; float bs = 3.0f, as = 2.0f;
+    for (int k = AUTO_FPV; k < NPRE; k++) if (auto_f[k] && auto_s[k] < bs) { bs = auto_s[k]; b = k; }
+    if (b < 0) { range_i = auto_orig; auto_state = AUTO_NODIP; go(V_AUTO); return; }
+    auto_also = 0;
+    for (int k = AUTO_FPV; k < NPRE; k++) if (k != b && auto_f[k] && auto_s[k] < as) { as = auto_s[k]; auto_also = (uint8_t)k; }
+    range_i = (uint8_t)b;
+    if (!range_cal(b)) { auto_state = AUTO_NOCAL; go(V_AUTO); return; }   /* found on All frequencies, its own range not calibrated */
+    auto_state = 0; auto_note = 1; keep_save();
+    chan_pick(auto_f[b]);
+    go(chan_fit() ? V_CHAN : V_CHECK);
+}
+static void auto_next(void)
+{
+    if (auto_k < auto_n) { range_i = auto_list[auto_k++]; go(V_AUTO); return; }
+    auto_finish();
+}
+static void auto_sweep_done(void)            /* a whole sweep of the range being searched */
+{
+    uint64_t lo, hi; int n;
+    want(V_AUTO, &lo, &hi, &n);
+    if (sweep_cfg.start == lo && sweep_cfg.stop == hi && cal_covers(lo, hi))
+        for (int i = 0; i < sweep_cfg.points; i++) {
+            float v = swr_at(i);
+            if (!(v >= 1.0f && v < 3.0f)) continue;
+            uint32_t f = (uint32_t)(freq_at(i) / MHZ);
+            for (int k = AUTO_FPV; k < NPRE; k++)
+                if (f >= preset[k].lo && f <= preset[k].hi && v < auto_s[k]) { auto_s[k] = v; auto_f[k] = (uint16_t)f; }
+        }
+    auto_next();
+}
+/* "AUTO 5.8 GHz · DIP 5790 · ALSO 2410", shown on the screen Auto opened */
+static const char *auto_text(void)
+{
+    static char b[64];
+    char *p = add(b, TR("АВТО ", "AUTO ")); p = add(p, view == V_CHAN ? chan_name() : range_name(range_i));
+    p = add(p, TR(" " MDOT " ПРОВАЛ ", " " MDOT " DIP ")); p = dt_fmt_uint(p, auto_f[range_i]);
+    if (auto_also) { p = add(p, TR(" " MDOT " ЩЕ ", " " MDOT " ALSO ")); dt_fmt_uint(p, auto_f[auto_also]); }
+    return b;
+}
+static void draw_auto(void)
+{
+    char b[64], *p;
+    if (auto_state == AUTO_SCAN) {
+        p = add(b, TR("Діапазон ", "Range ")); p = dt_fmt_uint(p, auto_k); p = add(p, TR(" з ", " of ")); dt_fmt_uint(p, auto_n);
+        dt_text(DT_W / 2, 190, &dt_font_big, C->strong, DT_CENTER, TR("Шукаю діапазон...", "Finding the band..."));
+        txt(DT_W / 2, 222, &dt_font_body, C->para, DT_CENTER, b);
+    } else if (auto_state == AUTO_NOCAL) {
+        p = add(b, TR("Провал на ", "Dip at ")); p = dt_fmt_uint(p, auto_f[range_i]); add(p, TR(" МГц", " MHz"));
+        txt(DT_W / 2, 190, &dt_font_big, C->warn, DT_CENTER, b);
+        p = add(b, TR("Спершу калібруйте ", "Calibrate ")); p = add(p, range_name(range_i)); add(p, TR("", " first"));
+        txt(DT_W / 2, 222, &dt_font_body, C->para, DT_CENTER, b);
+    } else if (auto_state == AUTO_NODIP) {
+        message(TR("Провалу немає", "No dip found"), TR("КСХ ніде не нижче 3. Перевірте антену.", "SWR nowhere under 3. Check the antenna."));
+    } else {
+        message(TR("Немає калібрування", "Nothing calibrated"), TR("Калібруйте All або діапазон FPV.", "Calibrate All, or an FPV range."));
+    }
+}
+
 /* ---------- input ---------- */
-static int items(void) { return view == V_MENU ? 8 : view == V_RANGES ? NR : view == V_SET ? 3 : view == V_CALDONE ? 3 : view == V_SAVEASK ? 2 : 0; }
+static int items(void) { return view == V_MENU ? 9 : view == V_RANGES ? NR : view == V_SET ? 3 : view == V_CALDONE ? 3 : view == V_SAVEASK ? 2 : 0; }
 /* the calibration and its sweep go to the slot with the range's number (the same slots 0-6 as SAVE and RECALL on the VNA
  * screen), so every range keeps its calibration; opening a range recalls the one it needs */
 static void save_calibration(void)
@@ -1112,13 +1208,14 @@ static void open_item(void)
 {
     switch (view) {
     case V_MENU:
-        if (sel == 0) go(V_CHECK);
-        else if (sel == 1) { go(V_RANGES); sel = range_i; }
-        else if (sel == 2) { chan_auto(); go(V_CHAN); }
-        else if (sel == 3) go(V_CABLE);
-        else if (sel == 4) go(V_LOSS);
-        else if (sel == 5) cal_pick();
-        else if (sel == 6) go(V_SET);
+        if (sel == 0) auto_start();
+        else if (sel == 1) go(V_CHECK);
+        else if (sel == 2) { go(V_RANGES); sel = range_i; }
+        else if (sel == 3) { chan_auto(); go(V_CHAN); }
+        else if (sel == 4) go(V_CABLE);
+        else if (sel == 5) go(V_LOSS);
+        else if (sel == 6) cal_pick();
+        else if (sel == 7) go(V_SET);
         else stop_dt();
         return;
     case V_RANGES:
@@ -1140,6 +1237,12 @@ static void open_item(void)
 
 void dt_jog(int dir, int held)
 {
+    auto_note = 0;
+    if (view == V_AUTO) {                     /* hold right: CAL when the band is not calibrated; else back */
+        if (!held) return;
+        if (dir > 0 && auto_state == AUTO_NOCAL) cal_pick(); else auto_cancel();
+        return;
+    }
     if (view == V_CAL) {
         if (held) { if (dir < 0) cal_back(); else if (cal_warn == 5) cal_redo_open(); else cal_do_measure(); }
         else if (cal_warn && cal_warn != 5 && dir > 0 && cal_step < 3) cal_advance();   /* IGNORE (never on THRU, never on 5) */
@@ -1167,7 +1270,11 @@ static int key_at(int x)
 }
 static void key_press(int k)
 {
+    auto_note = 0;
     switch (view) {
+    case V_AUTO:
+        if (k == 0 && auto_state == AUTO_NOCAL) cal_pick(); else auto_cancel();
+        return;
     case V_CAL:
         if (k == 0) cal_back(); else if (cal_warn == 5) cal_redo_open(); else if (k == 1 && cal_warn && cal_step < 3) cal_advance(); else cal_do_measure();
         return;
@@ -1194,6 +1301,7 @@ static void key_press(int k)
 
 void dt_tap(int lx, int ly)
 {
+    auto_note = 0; dirty = 1;
     int x = DT_W - 1 - ly, y = lx;           /* inverse of flush() */
     if (y >= DT_KEYS_Y) {
         int k = key_at(x);
