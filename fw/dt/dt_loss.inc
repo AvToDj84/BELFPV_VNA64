@@ -74,6 +74,7 @@ LOSS_SMALL static char *db_str(char *p, float db, int lim)
 {
     if (db < -(float)lim) { p = add(p, TR("понад ", "over ")); p = dt_fmt_uint(p, (uint32_t)lim); return add(p, TR(" дБ", " dB")); }
     if (db >= 0.05f) *p++ = '+';
+    if (db > -0.05f && db < 0.05f) db = 0;            /* no "-0.0" */
     p = dt_fmt_fixed(p, db, 1);
     return add(p, TR(" дБ", " dB"));
 }
@@ -145,7 +146,7 @@ LOSS_SMALL static void draw_loss(void)
     dt_text(14, 28, &dt_font_small, C->muted, DT_LEFT, deep ? TR("ВТРАТИ, ЩОНАЙМЕНШЕ", "LOSS, AT LEAST")
             : gain ? TR("ПІДСИЛЕННЯ, СЕРЕДНЄ ПО ДІАПАЗОНУ", "GAIN, MEAN OVER THE RANGE") : TR("ВТРАТИ, СЕРЕДНЄ ПО ДІАПАЗОНУ", "LOSS, MEAN OVER THE RANGE"));
     if (deep) { b[0] = '-'; dt_fmt_uint(b + 1, (uint32_t)lim); }      /* "at least" in words: the huge font has no ">" */
-    else dt_fmt_fixed(b, avg, 1);            /* no '+': the huge font has none, and GAIN and the colour say it */
+    else dt_fmt_fixed(b, avg > -0.05f && avg < 0.05f ? 0.0f : avg, 1);   /* no '+' (the huge font has none: GAIN and the colour say it), no "-0.0" */
     txt(12, 36, &dt_font_huge, deep ? C->warn : C->strong, DT_LEFT, b);
     dt_text(DT_W - 14, 70, &dt_font_big, C->muted, DT_RIGHT, TR("дБ", "dB"));
     if (deep) dt_text(14, 104, &dt_font_body, C->para, DT_LEFT, TR("Далі прилад не відрізнить від нічого.", "Past that the unit cannot tell it from nothing."));
@@ -155,9 +156,9 @@ LOSS_SMALL static void draw_loss(void)
         if (mn < -(float)lim) p = add(p, "?");
         else p = dt_fmt_fixed(p, mx - mn, mx - mn < 1.0f ? 2 : 1);
         add(p, TR(" дБ", " dB"));
-        txt(14, 98, &dt_font_big, C->text, DT_LEFT, b);
+        txt(14, 101, &dt_font_big, C->text, DT_LEFT, b);        /* under the huge number, as on Cable loss */
         p = db_str(b, mn, lim); p = add(p, " .. "); db_str(p, mx, lim);
-        txt(DT_W - 14, 103, &dt_font_body, C->muted, DT_RIGHT, b);
+        txt(DT_W - 14, 106, &dt_font_body, C->muted, DT_RIGHT, b);
     }
 
     /* the reading at the reference frequency of each channel table in the range */

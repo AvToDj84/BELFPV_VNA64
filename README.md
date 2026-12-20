@@ -4,6 +4,21 @@ Firmware for the **LiteVNA 64** (Zeenko ZN-406, HW 64-0.3.2) for FPV antenna, ca
 
 **Manual:** [English](docs/FPV-manual.md) · [Nederlands](docs/FPV-handleiding.md) · [Українською](docs/FPV-manual-uk.md)
 
+<p>
+<img src="docs/screens/menu.png" width="160" alt="Main menu">
+<img src="docs/screens/auto.png" width="160" alt="Auto: the 5.8 GHz table">
+<img src="docs/screens/check.png" width="160" alt="Antenna Check">
+<img src="docs/screens/channels_trim.png" width="160" alt="2.4 GHz table with trim advice">
+</p>
+<p>
+<img src="docs/screens/cable.png" width="160" alt="Cable loss with VF">
+<img src="docs/screens/cable_pig_on.png" width="160" alt="PIG: pigtail on">
+<img src="docs/screens/check_pig.png" width="160" alt="Antenna Check through the pigtail">
+<img src="docs/screens/loss.png" width="160" alt="Loss / Gain">
+</p>
+
+Screens from the host simulator, with artificial antenna data. Ukrainian screens: [docs/screens/uk](docs/screens/uk).
+
 > **Status:** the features below were tested in a host simulator, not yet on the device. **No warranty. Flash at your own risk.** The warnings of the original README below apply too.
 
 ## What BELFPV_VNA64 adds
@@ -17,6 +32,9 @@ Firmware for the **LiteVNA 64** (Zeenko ZN-406, HW 64-0.3.2) for FPV antenna, ca
 - **Power into the antenna**, in % and in dB of mismatch loss.
 - **Cable loss** (with VF for RG316/RG178, RG58/LMR-100, LMR-200/240/400) and **Loss / Gain** with a THRU calibration. Both are ported from [NanoVNA-DipStick](https://github.com/HamRadioDude/NanoVNA-DipStick) (GPL-3.0-or-later).
 - **Pigtail correction (PIG):** measure a pigtail or an SMA to U.FL adapter once, then measure the antenna as if it sat on the port. This also works for U.FL ELRS receiver antennas.
+- **Cable loss (VF):** VF is the **velocity factor** (*verkortingsfactor*): how fast the signal travels in the cable compared with light. It turns the measured delay into a length; it does not change the loss.
+- **CAL OLD / CAL BAD** in the status bar: the calibration is stale (the temperature moved) or gives impossible readings (|Γ| over 1.15).
+- **Tactical green** instead of yellow for bars, keys and titles. Yellow stays only as the middle of the SWR scale (1.5-2).
 - **Ukrainian** in one font size, to save flash.
 - **Fixes:** a crash on a NaN sweep, and a failed THRU step losing the port 1 calibration.
 - **Upgrade note:** range 3 is 2.00-4.20 GHz. Calibrate it again after flashing.

@@ -27,6 +27,8 @@ The **status bar** at the top shows the screen, the range or table, and the cali
 
 ## 2. Main menu
 
+<p><img src="screens/menu.png" width="200" alt="Main menu"></p>
+
 1. **Auto: find the band** *(new)*
 2. Antenna Check
 3. Range
@@ -38,6 +40,8 @@ The **status bar** at the top shows the screen, the range or table, and the cali
 9. AetherVNA (the full classic VNA interface)
 
 ## 3. Ranges and calibration
+
+<p><img src="screens/ranges.png" width="200" alt="Ranges"> <img src="screens/calibrate.png" width="200" alt="Calibration, SHORT step"> <img src="screens/calibrate_done.png" width="200" alt="Calibrated"></p>
 
 | Slot | Range | Channel tables in it |
 |---|---|---|
@@ -55,6 +59,8 @@ The **status bar** at the top shows the screen, the range or table, and the cali
 
 ## 4. Auto: find the band *(new)*
 
+<p><img src="screens/auto_scan.png" width="200" alt="Auto searching"> <img src="screens/auto.png" width="200" alt="Auto result: the 5.8 GHz table"></p>
+
 Connect the antenna and choose **Auto**.
 
 1. Auto searches:
@@ -71,6 +77,8 @@ Other outcomes:
 
 ## 5. Antenna Check
 
+<p><img src="screens/check.png" width="200" alt="Antenna Check"></p>
+
 - **Best frequency** and its SWR: GOOD up to 1.5, OK up to 2.0, POOR above.
 - **WORKS:** the stretches where SWR stays at or under 2.
 - **Channel:** the channel nearest the dip.
@@ -85,6 +93,8 @@ Status messages:
 - **Calibrate first:** this range has no calibration.
 
 ## 6. Channel table
+
+<p><img src="screens/channels.png" width="200" alt="5.8 GHz table"> <img src="screens/channels_trim.png" width="200" alt="2.4 GHz table with trim advice"></p>
 
 | Table | Range | Channels |
 |---|---|---|
@@ -116,6 +126,30 @@ Status messages:
 ## 7. Cable loss and the pigtail (PIG) *(PIG is new)*
 
 ### Measuring a cable
+
+<p><img src="screens/cable.png" width="200" alt="Cable loss: a 30 cm RG316 pigtail, far end open"></p>
+
+**Keys on the Cable loss screen**
+
+| Key | What it does |
+|---|---|
+| **▼ ▲** | Previous / next range |
+| **VF** | Velocity factor: steps through the cable types (see below) |
+| **PIG** | Takes this cable as the pigtail; becomes **PIG OFF** while a pigtail is on |
+| **MENU** | Back to the main menu (hold the jog right to calibrate) |
+
+**VF = velocity factor** (in Dutch *verkortingsfactor*): how fast the signal travels in the cable, as a fraction of the speed of light. In RG316 it travels at about 70 % of it, so VF = 0.70. The VNA measures the delay through the cable; with VF it turns that into a length: *length = speed of light × VF × delay*. VF changes **only the length shown**, not the loss and not PIG.
+
+| VF | Cables |
+|---|---|
+| 0.70 | RG316, RG178, semi-rigid (most FPV pigtails) |
+| 0.66 | RG58, LMR-100 |
+| 0.85 | LMR-200, LMR-240, LMR-400 |
+| 1.00 | electrical length (as if it were air) |
+
+A quick check of your calibration: a good open cable shows **OPEN END**, about its real length, and a small loss (a 30 cm RG316 pigtail: about 30 cm, 0.5-0.6 dB at 5.8 GHz).
+
+
 1. Put the cable on PORT 1 with its **far end open** (or shorted). Choose **Cable loss**.
 2. The screen shows:
    - **one-way loss** at the band's frequency, and the % of power that gets through;
@@ -125,6 +159,10 @@ Status messages:
 3. "Far end loaded" means an antenna or load is on the end, or the cable is very lossy: no valid reading.
 
 ### PIG: measure the antenna *through* a pigtail
+
+<p><img src="screens/cable_pig_on.png" width="200" alt="PIG pressed: pigtail on"> <img src="screens/check_pig.png" width="200" alt="Antenna Check through the pigtail (CAL+PIG)"></p>
+
+**PIG = pigtail.**
 A pigtail makes an antenna look **better** than it is: the reflected signal passes the cable twice and loses twice. PIG measures the pigtail once and then takes it off every reading.
 
 1. Calibrate the range on the bare SMA port, as usual.
@@ -153,6 +191,8 @@ Rules and limits:
 
 ## 8. Loss / Gain (PORT 1 → PORT 2)
 
+<p><img src="screens/loss.png" width="200" alt="Loss / Gain"></p>
+
 For attenuators, filters, cables with connectors on both ends, and amplifiers.
 
 1. **Calibrate with the THRU step:** after LOAD, join PORT 1 and PORT 2 with the cables you will measure with, and press MEASURE. From Loss / Gain, the **THRU** key opens the wizard right at that step.
@@ -164,6 +204,8 @@ For attenuators, filters, cables with connectors on both ends, and amplifiers.
 4. "Needs the THRU step": this range has no THRU calibration yet.
 
 ## 9. Settings
+
+<p><img src="screens/settings.png" width="200" alt="Settings"> <img src="screens/about.png" width="200" alt="About"></p>
 
 - Language: English / Ukrainian.
 - Battery.

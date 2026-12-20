@@ -587,7 +587,7 @@ static void model(dt_model_t *M)
 }
 
 #define C (&dt_themes[0])
-static dt_color_t swr_color(float s) { return s <= 1.5f ? C->good : s <= 2.0f ? C->accent : C->warn; }
+static dt_color_t swr_color(float s) { return s <= 1.5f ? C->good : s <= 2.0f ? C->mid : C->warn; }
 static void txt(int x, int y, const dt_font_t *f, dt_color_t c, int al, const char *s) { dt_text(x, y, f, c, al, dt_strdup(s)); }
 static char *swr_str(char *p, float s) { return s < 9.995f ? dt_fmt_fixed(p, s, 2) : add(p, ">10"); }
 static void range_str(char *b, const range_t *g)
@@ -730,7 +730,7 @@ static int draw_trim(int y, uint32_t tgt, uint64_t dip_hz, float swr, int edge)
     else if (pct > -0.3f && pct < 0.3f) add(b, TR("В ЦІЛІ", "ON TARGET"));
     else { dir = pct < 0 ? -1 : 1; p = add(b, dir < 0 ? TR("КОРОТШЕ на ", "SHORTEN ") : TR("ДОВШЕ на ", "LENGTHEN "));
            p = dt_fmt_fixed(p, pct < 0 ? -pct : pct, 1); add(p, " %"); }
-    txt(14, y + 15, &dt_font_big, dir ? C->accent_text : C->good, DT_LEFT, b);
+    txt(14, y + 15, &dt_font_big, dir ? C->mid : C->good, DT_LEFT, b);   /* SHORTEN / LENGTHEN: act (yellow), OK: green */
     p = add(b, TR("ціль ", "target ")); p = dt_fmt_uint(p, tgt); p = add(p, " " MDOT " ");
     p = add(p, edge ? TR("провал за краєм", "dip past the edge") : TR("провал ", "dip ")); if (!edge) { p = dt_fmt_uint(p, (uint32_t)(dip + 0.5f)); add(p, TR(" МГц", " MHz")); }
     txt(14, y + 41, &dt_font_small, C->muted, DT_LEFT, b);

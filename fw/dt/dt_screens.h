@@ -10,7 +10,8 @@
 typedef struct {
   const char *name;
   dt_color_t bg, panel, text, strong, muted, para, border, rule, accent, accent_text,
-             on_accent, good, warn, trace_color, band_fill, two_line;
+             on_accent, good, warn, trace_color, band_fill, two_line,
+             mid;          // between good and warn: SWR 1.5-2, cable 1-3 dB (yellow: it is a scale, not the accent)
 } dt_theme_t;
 
 #define DT_THEME_COUNT 5

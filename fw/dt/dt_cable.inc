@@ -108,7 +108,7 @@ static char *cab_len(char *p, float m)
     if (m < 1.0f) { p = dt_fmt_uint(p, (uint32_t)(m * 100.0f + 0.5f)); return add(p, TR(" см", " cm")); }
     p = dt_fmt_fixed(p, m, m < 10.0f ? 2 : 1); return add(p, TR(" м", " m"));
 }
-static dt_color_t cab_color(float db) { return db < 1.0f ? C->good : db < 3.0f ? C->accent : C->warn; }
+static dt_color_t cab_color(float db) { return db < 1.0f ? C->good : db < 3.0f ? C->mid : C->warn; }
 
 /* the nominal MHz of channel table i, from its name ("5.8 GHz" is 5800), else the middle of its sweep */
 static uint32_t cab_band_mhz(int i)

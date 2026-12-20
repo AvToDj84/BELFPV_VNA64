@@ -29,6 +29,8 @@ De **statusbalk** bovenaan toont het scherm, het bereik of de tabel, en de kalib
 
 ## 2. Hoofdmenu
 
+<p><img src="screens/menu.png" width="200" alt="Hoofdmenu"></p>
+
 1. **Auto: find the band** *(nieuw)*
 2. Antenna Check
 3. Range
@@ -40,6 +42,8 @@ De **statusbalk** bovenaan toont het scherm, het bereik of de tabel, en de kalib
 9. AetherVNA (de volledige klassieke VNA-interface)
 
 ## 3. Bereiken en kalibratie
+
+<p><img src="screens/ranges.png" width="200" alt="Bereiken"> <img src="screens/calibrate.png" width="200" alt="Kalibratie, stap SHORT"> <img src="screens/calibrate_done.png" width="200" alt="Gekalibreerd"></p>
 
 | Slot | Bereik | Kanaaltabellen erin |
 |---|---|---|
@@ -57,6 +61,8 @@ De **statusbalk** bovenaan toont het scherm, het bereik of de tabel, en de kalib
 
 ## 4. Auto: de band vinden *(nieuw)*
 
+<p><img src="screens/auto_scan.png" width="200" alt="Auto zoekt"> <img src="screens/auto.png" width="200" alt="Auto-resultaat: de 5.8 GHz-tabel"></p>
+
 Sluit de antenne aan en kies **Auto**.
 
 1. Auto zoekt:
@@ -73,6 +79,8 @@ Andere uitkomsten:
 
 ## 5. Antenna Check
 
+<p><img src="screens/check.png" width="200" alt="Antenna Check"></p>
+
 - **Beste frequentie** met de SWR: GOOD tot 1.5, OK tot 2.0, POOR daarboven.
 - **WORKS:** de stukken waar de SWR op of onder 2 blijft.
 - **Channel:** het kanaal het dichtst bij de dip.
@@ -87,6 +95,8 @@ Meldingen:
 - **Calibrate first:** dit bereik heeft geen kalibratie.
 
 ## 6. Kanaaltabel
+
+<p><img src="screens/channels.png" width="200" alt="5.8 GHz-tabel"> <img src="screens/channels_trim.png" width="200" alt="2.4 GHz-tabel met trimadvies"></p>
 
 | Tabel | Bereik | Kanalen |
 |---|---|---|
@@ -118,6 +128,30 @@ Meldingen:
 ## 7. Kabelverlies en de pigtail (PIG) *(PIG is nieuw)*
 
 ### Een kabel meten
+
+<p><img src="screens/cable.png" width="200" alt="Cable loss: een pigtail van 30 cm RG316, uiteinde open"></p>
+
+**Toetsen op het Cable loss-scherm**
+
+| Toets | Wat hij doet |
+|---|---|
+| **▼ ▲** | Vorig / volgend bereik |
+| **VF** | Verkortingsfactor: wisselt het kabeltype (zie hieronder) |
+| **PIG** | Neemt deze kabel als pigtail; wordt **PIG OFF** zolang er een pigtail aan staat |
+| **MENU** | Terug naar het hoofdmenu (jog rechts vasthouden = kalibreren) |
+
+**VF = velocity factor**, in het Nederlands de *verkortingsfactor*: hoe snel het signaal door de kabel gaat, als deel van de lichtsnelheid. In RG316 gaat het met ongeveer 70 % daarvan, dus VF = 0,70. De VNA meet de looptijd door de kabel en rekent die met VF om naar een lengte: *lengte = lichtsnelheid × VF × looptijd*. VF verandert **alleen de getoonde lengte**, niet het verlies en niet PIG.
+
+| VF | Kabels |
+|---|---|
+| 0,70 | RG316, RG178, semi-rigid (de meeste FPV-pigtails) |
+| 0,66 | RG58, LMR-100 |
+| 0,85 | LMR-200, LMR-240, LMR-400 |
+| 1,00 | elektrische lengte (alsof het lucht is) |
+
+Snelle controle van je kalibratie: een goede open kabel toont **OPEN END**, ongeveer zijn echte lengte en een klein verlies (een pigtail van 30 cm RG316: ongeveer 30 cm, 0,5-0,6 dB op 5,8 GHz).
+
+
 1. Zet de kabel op PORT 1 met het **verre eind open** (of kortgesloten). Kies **Cable loss**.
 2. Het scherm toont:
    - het **verlies in één richting** op de frequentie van de band, en het % vermogen dat doorkomt;
@@ -127,6 +161,10 @@ Meldingen:
 3. "Far end loaded" betekent een antenne of belasting op het eind, of een kabel met heel veel verlies: geen geldige meting.
 
 ### PIG: de antenne meten *door* een pigtail heen
+
+<p><img src="screens/cable_pig_on.png" width="200" alt="PIG ingedrukt: pigtail aan"> <img src="screens/check_pig.png" width="200" alt="Antenna Check door de pigtail heen (CAL+PIG)"></p>
+
+**PIG = pigtail.**
 Een pigtail laat een antenne **beter** lijken dan hij is: het teruggekaatste signaal gaat twee keer door de kabel en verliest twee keer. Met PIG meet je de pigtail één keer, en daarna rekent de VNA hem uit elke meting weg.
 
 1. Kalibreer het bereik zoals altijd op de kale SMA-poort.
@@ -155,6 +193,8 @@ Regels en grenzen:
 
 ## 8. Loss / Gain (PORT 1 → PORT 2)
 
+<p><img src="screens/loss.png" width="200" alt="Loss / Gain"></p>
+
 Voor verzwakkers, filters, kabels met aan beide kanten een connector, en versterkers.
 
 1. **Kalibreer met de THRU-stap:** na LOAD verbind je PORT 1 en PORT 2 met de kabels waarmee je gaat meten, en druk je op MEASURE. Vanuit Loss / Gain opent de toets **THRU** de wizard direct bij die stap.
@@ -166,6 +206,8 @@ Voor verzwakkers, filters, kabels met aan beide kanten een connector, en verster
 4. "Needs the THRU step": dit bereik heeft nog geen THRU-kalibratie.
 
 ## 9. Settings
+
+<p><img src="screens/settings.png" width="200" alt="Settings"> <img src="screens/about.png" width="200" alt="About"></p>
 
 - Language: English / Українська.
 - Battery.
