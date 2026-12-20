@@ -51,6 +51,9 @@ char *dt_fmt_uint(char *p, uint32_t v) {
 
 char *dt_fmt_fixed(char *p, float v, int decimals) {
   if (v < 0) { *p++ = '-'; v = -v; }
+  // Cap the size: an infinite or huge value (a loss of an open, R and X near an open) would make the
+  // cast below undefined and the text longer than the buffers it goes into. Nothing shown needs more.
+  if (!(v < 99999.0f)) v = 99999.0f;               // (99999.99 would round up to 100000 in float; NaN too)
   uint32_t scale = 1;
   for (int i = 0; i < decimals; i++) scale *= 10;
   uint32_t n = (uint32_t)(v * scale + 0.5f);
@@ -375,6 +378,10 @@ static void build_cal_step(const dt_model_t *m) {
     if (m->cal_warn == 4) {
       dt_text(60, y + 12, &dt_font_big, T->warn, DT_LEFT, TR("OPEN схожий на LOAD", "OPEN read like a LOAD"));
       msg = TR("Поставте OPEN на PORT 1.", "Put the OPEN back on PORT 1.");
+    } else if (m->cal_warn == 5) {                  // the OPEN and SHORT steps measured the same part
+      dt_text(60, y + 12, &dt_font_big, T->warn, DT_LEFT, TR("OPEN і SHORT однакові", "OPEN and SHORT match"));
+      msg = TR("Одна з деталей не та. Поставте OPEN і натисніть ПОВТОР OPEN.",           // two lines: three run over the frame
+               "One of them was the wrong part. Put the OPEN on PORT 1 and press REDO OPEN.");
     } else {
       p = cat(b, TR("Схоже на ", "Looks like "));
       p = cat(p, m->cal_warn == 1 ? "OPEN" : m->cal_warn == 2 ? "SHORT" : "LOAD");
