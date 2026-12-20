@@ -59,6 +59,44 @@ De **statusbalk** bovenaan toont het scherm, het bereik of de tabel, en de kalib
 - **Overstappen van de originele firmware:** bereik 3 was daar 2.00-4.00 GHz en is hier 2.00-4.20 GHz. Kalibreer bereik 3 opnieuw na het flashen.
 - **Verkeerd onderdeel:** lijken OPEN en SHORT op elkaar, dan weigert de wizard en vraagt om **REDO OPEN**.
 
+### De kalibratieset: waarom die zo belangrijk is *(lees dit)*
+
+Een VNA meet niet "absoluut". Bij het kalibreren meet hij zijn eigen fouten (interne kabels, brug, mixers) op drie bekende onderdelen, OPEN, SHORT en LOAD, en haalt die daarna van elke meting af. **De VNA vertrouwt die onderdelen blind.** Een slechte standaard wordt in de kalibratie ingebakken alsof hij bij de VNA hoort, en alles wat je daarna meet klopt niet.
+
+Elke standaard bewaakt een ander soort meting:
+
+| Standaard | Bewaakt | Als hij slecht is |
+|---|---|---|
+| **LOAD** | kleine reflecties: een goede antenne, SWR | de SWR van een goede antenne klopt niet |
+| **OPEN + SHORT** | grote reflecties: kabels, pigtails, PIG | Cable loss zegt **Far end loaded**, lengtes worden **negatief**, \|Γ\| boven 1 |
+
+Een versleten of goedkope SHORT werkt vaak nog op 1-2 GHz maar niet op 5-6 GHz: een pin die net niet goed contact maakt werkt als een minuscule condensator, en die telt zwaarder bij hogere frequenties. Antenna Check ziet er dan nog geloofwaardig uit, terwijl Cable loss faalt. Precies dit vonden we op een echt apparaat: OPEN en SHORT lagen op 5,9 GHz maar 14-40° uit elkaar in plaats van 180°, en ook de originele firmware toonde een negatieve kabellengte.
+
+**Zo herken je een slechte set:**
+- De statusbalk toont **CAL BAD** meteen na een verse kalibratie, met een opgewarmde VNA.
+- De wizard zegt **OPEN and SHORT match**, of *(nieuw)* **SHORT bad > 5.7 GHz** (of een stuk zoals 5.3-6.0 GHz). Hij controleert elk punt: goede onderdelen houden de bronaanpassing |e11| onder 0,6; een falende SHORT duwt die ver omhoog. **REDO SHORT** meet de SHORT opnieuw, **IGNORE** houdt de kalibratie.
+- Een open kabel of pigtail (niets op het eind) geeft Far end loaded of een negatieve lengte.
+- Zonder VNA: een multimeter tussen pin en huis meet **0 Ω** op de SHORT, niets op de OPEN en ongeveer **50 Ω** op de LOAD.
+
+**Aanbevolen: Zeenko ZKBC08SM** (3,5 mm male kalibratieset). Zeenko maakt ook de ZN-406 / LiteVNA 64.
+- **Hij past:** 3,5 mm male past op de SMA-female-poorten van de VNA. 3,5 mm is de precisievorm van SMA.
+- **Hij heeft een kit-definitie** op het etiket: hoe elke standaard zich echt gedraagt. De OPEN heeft een klein beetje randcapaciteit (C0 ongeveer 38 fF, plus C1-C3), ongeveer 8° fase op 5,8 GHz. SHORT en LOAD zijn ideaal (0 ps, 50 Ω). De **THRU M-M** is een male-male adapter van 79,1 ps, zodat PORT 1 en PORT 2 direct verbonden kunnen worden voor de THRU-stap van Loss / Gain.
+- Elke set met een gepubliceerde kit-definitie is goed; een set zonder, of losse SHORT/OPEN/LOAD-dopjes, is op 5,8 GHz een gok.
+
+**Voer de kit-definitie in** (eenmalig, via de USB-console; de kalibratie-wizard gebruikt hem). Neem de getallen van het etiket van **jouw** set: elke set wordt apart gemeten.
+
+```
+calkit open 38.16 -834.54 234.86 -25.14 0
+calkit short 0 0 0 0 0
+calkit load 50 0 0
+calkit thru 79.1
+config save
+```
+
+Volgorde: open C0 C1 C2 C3 (fF, 1e-27 F/Hz, 1e-36 F/Hz², 1e-45 F/Hz³) en delay (ps); short L0-L3 (pH …) en delay; load R (Ω), L (pH), delay; thru delay (ps). Dezelfde velden staan in het AetherVNA-menu onder CALIBRATE → CAL KIT; opslaan met CONFIG → SAVE CONFIG. Kalibreer daarna opnieuw.
+
+**Goede gewoontes:** laat de VNA 15 minuten opwarmen voor je kalibreert (CAL OLD verschijnt als de temperatuur verschoven is). Draai elke connector aan tot hij stopt. Kalibreer het bereik waarop je meet.
+
 ## 4. Auto: de band vinden *(nieuw)*
 
 <p><img src="screens/auto_scan.png" width="200" alt="Auto zoekt"> <img src="screens/auto.png" width="200" alt="Auto-resultaat: de 5.8 GHz-tabel"></p>

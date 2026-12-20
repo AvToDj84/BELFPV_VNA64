@@ -57,6 +57,44 @@ The **status bar** at the top shows the screen, the range or table, and the cali
 - **Upgrading from upstream:** range 3 was 2.00-4.00 GHz in the original firmware and is 2.00-4.20 GHz here. Calibrate range 3 again after flashing.
 - **Wrong part:** if OPEN and SHORT read alike, the wizard refuses and asks you to **REDO OPEN**.
 
+### The calibration kit: why it matters *(read this)*
+
+A VNA does not measure "absolutely". Calibrating measures the VNA's own errors (its internal cables, bridge and mixers) on three known parts, OPEN, SHORT and LOAD, and takes them off every later reading. **The VNA trusts these parts blindly.** A bad standard is baked into the calibration as if it were part of the VNA, and every reading after it is wrong.
+
+Each standard guards a different kind of reading:
+
+| Standard | Guards | When it is bad |
+|---|---|---|
+| **LOAD** | small reflections: a good antenna, SWR | the SWR of a good antenna is wrong |
+| **OPEN + SHORT** | large reflections: cables, pigtails, PIG | Cable loss says **Far end loaded**, lengths come out **negative**, \|Γ\| over 1 |
+
+A worn or cheap SHORT often still works at 1-2 GHz but not at 5-6 GHz: a pin that barely touches acts like a tiny capacitor, which matters more at higher frequencies. Antenna Check then still looks believable while Cable loss fails. We found exactly this on a real unit: OPEN and SHORT were only 14-40° apart at 5.9 GHz instead of 180°, and the stock firmware showed a negative cable length as well.
+
+**How to spot a bad kit:**
+- The status bar shows **CAL BAD** right after a fresh calibration, with the VNA warmed up.
+- The wizard says **OPEN and SHORT match**, or *(new)* **SHORT bad > 5.7 GHz** (or a range such as 5.3-6.0 GHz). It checks every point: good parts keep the solved source match |e11| under 0.6; a failing SHORT pushes it far above. **REDO SHORT** measures the SHORT again, **IGNORE** keeps the calibration.
+- An open cable or pigtail (nothing on the far end) gives Far end loaded or a negative length.
+- Without a VNA: a multimeter between pin and body reads **0 Ω** on the SHORT, nothing on the OPEN and about **50 Ω** on the LOAD.
+
+**Recommended: Zeenko ZKBC08SM** (3.5 mm male calibration kit). Zeenko also makes the ZN-406 / LiteVNA 64.
+- **It fits:** 3.5 mm male mates with the SMA female ports of the VNA. 3.5 mm is the precision form of SMA.
+- **It comes with a kit definition** on its label: how each standard really behaves. The OPEN has a little fringing capacitance (C0 about 38 fF, plus C1-C3), about 8° of phase at 5.8 GHz. The SHORT and LOAD are ideal (0 ps, 50 Ω). The **THRU M-M** is a male-male adapter of 79.1 ps, so PORT 1 and PORT 2 can be joined directly for the Loss / Gain THRU step.
+- Any kit with a published definition is fine; a kit without one, or a loose SHORT/OPEN/LOAD set, is a gamble at 5.8 GHz.
+
+**Enter the kit definition** (once, over the USB console; the calibration wizard uses it). Take the numbers from the label of **your** kit: each kit is measured on its own.
+
+```
+calkit open 38.16 -834.54 234.86 -25.14 0
+calkit short 0 0 0 0 0
+calkit load 50 0 0
+calkit thru 79.1
+config save
+```
+
+Order: open C0 C1 C2 C3 (fF, 1e-27 F/Hz, 1e-36 F/Hz², 1e-45 F/Hz³) and delay (ps); short L0-L3 (pH …) and delay; load R (Ω), L (pH), delay; thru delay (ps). The same fields are in the AetherVNA menu under CALIBRATE → CAL KIT; save with CONFIG → SAVE CONFIG. Then calibrate again.
+
+**Good habits:** warm the VNA up for 15 minutes before calibrating (CAL OLD shows when the temperature moved). Tighten every connector until it stops. Calibrate the range you measure on.
+
 ## 4. Auto: find the band *(new)*
 
 <p><img src="screens/auto_scan.png" width="200" alt="Auto searching"> <img src="screens/auto.png" width="200" alt="Auto result: the 5.8 GHz table"></p>

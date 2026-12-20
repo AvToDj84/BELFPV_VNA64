@@ -19,6 +19,8 @@ Firmware for the **LiteVNA 64** (Zeenko ZN-406, HW 64-0.3.2) for FPV antenna, ca
 
 Screens from the host simulator, with artificial antenna data. Ukrainian screens: [docs/screens/uk](docs/screens/uk).
 
+> **Calibration kit:** most "wrong readings" are a bad calibration standard, not the VNA. A SHORT that fails at 5-6 GHz makes Cable loss say *Far end loaded* and lengths come out negative, while Antenna Check still looks fine. We recommend a kit with a published kit definition, such as the **Zeenko ZKBC08SM** (3.5 mm male), and entering its definition once. Why and how: [manual, section 3](docs/FPV-manual.md#the-calibration-kit-why-it-matters-read-this) · [handleiding](docs/FPV-handleiding.md#de-kalibratieset-waarom-die-zo-belangrijk-is-lees-dit) · [інструкція](docs/FPV-manual-uk.md).
+
 > **Status:** the features below were tested in a host simulator, not yet on the device. **No warranty. Flash at your own risk.** The warnings of the original README below apply too.
 
 ## What BELFPV_VNA64 adds
@@ -34,6 +36,7 @@ Screens from the host simulator, with artificial antenna data. Ukrainian screens
 - **Pigtail correction (PIG):** measure a pigtail or an SMA to U.FL adapter once, then measure the antenna as if it sat on the port. This also works for U.FL ELRS receiver antennas.
 - **Cable loss (VF):** VF is the **velocity factor** (*verkortingsfactor*): how fast the signal travels in the cable compared with light. It turns the measured delay into a length; it does not change the loss.
 - **CAL OLD / CAL BAD** in the status bar: the calibration is stale (the temperature moved) or gives impossible readings (|Γ| over 1.15).
+- **SHORT check in the calibration wizard:** every point is checked; a SHORT that fails on part of the range gives "SHORT bad > 5.7 GHz" with REDO SHORT.
 - **Big keys for gloves:** the bottom keys are 80 px (14 mm) high. The best frequency is a bit smaller, the 2nd/3rd channel line went, and VF is a tap on the cable-length block.
 - **Tactical green** instead of yellow for bars, keys and titles. Yellow stays only as the middle of the SWR scale (1.5-2).
 - **Ukrainian** in one font size, to save flash.
