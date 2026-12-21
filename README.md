@@ -12,7 +12,7 @@ Firmware for the **LiteVNA 64** (Zeenko ZN-406, HW 64-0.3.2) for FPV antenna, ca
 </p>
 <p>
 <img src="docs/screens/cable.png" width="160" alt="Cable loss with VF">
-<img src="docs/screens/cable_pig_on.png" width="160" alt="PIG: pigtail on">
+
 <img src="docs/screens/check_pig.png" width="160" alt="Antenna Check through the pigtail">
 <img src="docs/screens/loss.png" width="160" alt="Loss / Gain">
 </p>
