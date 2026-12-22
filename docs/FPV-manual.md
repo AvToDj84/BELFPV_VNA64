@@ -196,9 +196,15 @@ A quick check of your calibration: a good open cable shows **OPEN END**, about i
 2. The screen shows:
    - **one-way loss** at the band's frequency, and the % of power that gets through;
    - **OPEN END** or **SHORTED**;
-   - the loss across the range;
+   - the loss across the range. On 4.90-6.30 GHz that includes 5.36 GHz (Lowband 1) and 5.66 GHz (Raceband 1). Green is under 1 dB, yellow 1-3 dB, orange over 3 dB;
    - the **length**, from the delay and the velocity factor. Tap the **CABLE LENGTH** block (the **VF 0.70 ▸** label) to step through RG316/RG178 (0.70), RG58/LMR-100 (0.66), LMR-200/240/400 (0.85) and electrical length (1.00). VF changes only the length shown.
 3. "Far end loaded" means an antenna or load is on the end, or the cable is very lossy: no valid reading.
+
+### Test an adapter or pigtail
+
+Put it on PORT 1, leave the far end open and look at **every** line, not only 5.8 GHz: a bad part often fails on a piece of the band. A cheap 8 cm adapter we tested was fine at 4.91 GHz (0.3 dB) but lost 1.4 dB at 5.36, **2.9 dB at 5.66** (about half the power) and 1.8 dB at 5.8 GHz. A good short adapter stays under about 0.3 dB everywhere. First tighten the connector and measure again: a loose one looks the same.
+
+An adapter can be taken off with PIG too, alone or together with a pigtail. PIG does not repair a bad one: it takes off length and an even loss, not reflections or a dip.
 
 ### PIG: measure the antenna *through* a pigtail
 
@@ -239,8 +245,8 @@ For attenuators, filters, cables with connectors on both ends, and amplifiers.
 
 1. **Calibrate with the THRU step:** after LOAD, join PORT 1 and PORT 2 with the cables you will measure with, and press MEASURE. From Loss / Gain, the **THRU** key opens the wizard right at that step.
 2. Put the device between the cables. The screen shows:
-   - the **mean** loss or gain, its spread, and min..max;
-   - a reading at each table's reference frequency: 5800, 1220, 3470, 2440, 868, 915 MHz;
+   - the **mean** loss or gain in dB, and in percent: *15% lost*, *85% gets through*. With less in between than at THRU it says *17% more than at THRU*, for an amplifier *x100 power*;
+   - a reading at each table's reference frequency, with the percentage lost: 5800, 1220, 3470, 2440, 868, 915 MHz;
    - a graph.
 3. **Floor:** losses beyond the measured floor (10-60 dB) read "over … dB".
 4. "Needs the THRU step": this range has no THRU calibration yet.

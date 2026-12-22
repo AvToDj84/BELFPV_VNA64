@@ -198,9 +198,15 @@ Snelle controle van je kalibratie: een goede open kabel toont **OPEN END**, onge
 2. Het scherm toont:
    - het **verlies in één richting** op de frequentie van de band, en het % vermogen dat doorkomt;
    - **OPEN END** of **SHORTED**;
-   - het verlies over het bereik;
+   - het verlies over het bereik. Op 4.90-6.30 GHz horen daar 5.36 GHz (Lowband 1) en 5.66 GHz (Raceband 1) bij. Groen is minder dan 1 dB, geel 1-3 dB, oranje meer dan 3 dB;
    - de **lengte**, uit de looptijd en de verkortingsfactor. Tik op het blok **CABLE LENGTH** (het label **VF 0.70 ▸**) om te kiezen tussen RG316/RG178 (0.70), RG58/LMR-100 (0.66), LMR-200/240/400 (0.85) en elektrische lengte (1.00). VF verandert alleen de getoonde lengte.
 3. "Far end loaded" betekent een antenne of belasting op het eind, of een kabel met heel veel verlies: geen geldige meting.
+
+### Een koppelstuk of pigtail testen
+
+Zet het op PORT 1, laat het verre eind open en kijk naar **elke** regel, niet alleen naar 5,8 GHz: een slecht onderdeel faalt vaak maar op een stuk van de band. Een goedkoop koppelstuk van 8 cm dat wij testten was goed op 4,91 GHz (0,3 dB), maar verloor 1,4 dB op 5,36, **2,9 dB op 5,66** (ongeveer de helft van het vermogen) en 1,8 dB op 5,8 GHz. Een goed kort koppelstuk blijft overal onder ongeveer 0,3 dB. Draai eerst de connector goed vast en meet opnieuw: een losse connector ziet er hetzelfde uit.
+
+Ook een koppelstuk kun je met PIG wegrekenen, alleen of samen met een pigtail. PIG repareert geen slecht koppelstuk: het haalt lengte en een gelijkmatig verlies weg, geen terugkaatsing en geen kuil.
 
 ### PIG: de antenne meten *door* een pigtail heen
 
@@ -241,8 +247,8 @@ Voor verzwakkers, filters, kabels met aan beide kanten een connector, en verster
 
 1. **Kalibreer met de THRU-stap:** na LOAD verbind je PORT 1 en PORT 2 met de kabels waarmee je gaat meten, en druk je op MEASURE. Vanuit Loss / Gain opent de toets **THRU** de wizard direct bij die stap.
 2. Zet het te meten onderdeel tussen de kabels. Het scherm toont:
-   - het **gemiddelde** verlies of de versterking, de spreiding, en min..max;
-   - een waarde op de referentiefrequentie van elke tabel: 5800, 1220, 3470, 2440, 868, 915 MHz;
+   - het **gemiddelde** verlies of de versterking in dB, en in procent: *15% lost* (verloren), *85% gets through* (komt door). Zit er minder tussen dan bij de THRU, dan staat er *17% more than at THRU*, bij een versterker *x100 power*;
+   - een waarde op de referentiefrequentie van elke tabel, met het percentage verlies: 5800, 1220, 3470, 2440, 868, 915 MHz;
    - een grafiek.
 3. **Ondergrens:** verlies voorbij de gemeten ondergrens (10-60 dB) leest "over … dB".
 4. "Needs the THRU step": dit bereik heeft nog geen THRU-kalibratie.
