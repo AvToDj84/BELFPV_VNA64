@@ -117,6 +117,31 @@ LOSS_SMALL static void loss_graph(int y0, int h, float mn, float mx, int lim)
 #undef LY
 }
 
+/* A power share in percent: whole, "0.4%" under 1, "<0.1%" under 0.1 (`left`: 100 minus it, ">99.9%"). */
+LOSS_SMALL static char *pct_str(char *p, float thru, int left)
+{
+    if (thru < 0.1f) p = add(p, left ? ">99.9" : "<0.1");
+    else if (thru < 0.95f) p = dt_fmt_fixed(p, left ? 100.0f - thru : thru, 1);
+    else { uint32_t t = (uint32_t)(thru + 0.5f); p = dt_fmt_uint(p, left ? 100 - t : t); }   /* the two always add up to 100 */
+    return add(p, "%");
+}
+/* dB in words for who does not think in dB: "15% lost" / "85% gets through"; with less in the way than at
+ * THRU, "17% more" / "than at THRU"; an amplifier (3 dB up) "x100 power". */
+LOSS_SMALL static void draw_share(float db)
+{
+    char b[24], *p; const char *w;
+    if (db > -0.05f && db < 0.05f) db = 0;              /* as the dB beside it: 0.0 */
+    float r = db_ratio(db);
+    if (db <= 0) { pct_str(b, r * 100.0f, 1); w = TR("втрачено", "lost"); }
+    else if (db < 3.0f) { p = dt_fmt_uint(b, (uint32_t)((r - 1.0f) * 100.0f + 0.5f)); add(p, "%"); w = TR("більше", "more"); }
+    else { p = add(b, "x"); dt_fmt_fixed(p, r, r < 9.95f ? 1 : 0); w = TR("потужність", "power"); }
+    dt_text(DT_W - 14, HERO_R1 + 5, &dt_font_body, C->text, DT_RIGHT, w);
+    txt(DT_W - 14 - dt_text_width(&dt_font_body, w) - 6, HERO_R1, &dt_font_big, C->strong, DT_RIGHT, b);
+    if (db <= 0) { p = pct_str(b, r * 100.0f, 0); add(p, TR(" доходить", " gets through")); }
+    else add(b, TR("ніж при THRU", "than at THRU"));
+    txt(DT_W - 14, HERO_R2 + 4, &dt_font_body, C->muted, DT_RIGHT, b);
+}
+
 LOSS_SMALL static void draw_loss(void)
 {
     char b[64], *p;
@@ -150,16 +175,7 @@ LOSS_SMALL static void draw_loss(void)
     hero_num(b, deep ? C->warn : C->strong, TR("дБ", "dB"));
     int y = HERO_B + 6;
     if (deep) { dt_text(14, y, &dt_font_body, C->para, DT_LEFT, TR("Далі прилад не відрізнить від нічого.", "Past that the unit cannot tell it from nothing.")); y += 22; }
-    else {
-        /* flatness: max - min over the range, then the two extremes */
-        p = add(b, TR("розкид ", "spread "));
-        if (mn < -(float)lim) p = add(p, "?");
-        else p = dt_fmt_fixed(p, mx - mn, mx - mn < 1.0f ? 2 : 1);
-        add(p, TR(" дБ", " dB"));
-        txt(DT_W - 14, HERO_R1, &dt_font_big, C->text, DT_RIGHT, b);   /* beside the huge number, as on Cable loss */
-        p = db_str(b, mn, lim); p = add(p, " .. "); db_str(p, mx, lim);
-        txt(DT_W - 14, HERO_R2 + 4, &dt_font_body, C->muted, DT_RIGHT, b);
-    }
+    else draw_share(avg);
 
     /* the reading at the reference frequency of each channel table in the range */
     unsigned fit = chan_fit();
@@ -168,8 +184,12 @@ LOSS_SMALL static void draw_loss(void)
         uint64_t f = (uint64_t)loss_ref[i] * MHZ;
         if (f < sweep_cfg.start || f > sweep_cfg.stop) continue;
         float d = s21_db_f(f);
-        p = add(b, TR(chans[i].uk, chans[i].en)); p = add(p, " " MDOT " "); p = dt_fmt_uint(p, loss_ref[i]); add(p, TR(" МГц", " MHz"));
+        p = dt_fmt_uint(b, loss_ref[i]); add(p, TR(" МГц", " MHz"));
         txt(14, y + 4, &dt_font_body, C->muted, DT_LEFT, b);
+        if (d <= -0.05f && d >= -(float)lim) {
+            p = pct_str(b, db_ratio(d) * 100.0f, 1); add(p, TR(" втрачено", " lost"));
+            txt(DT_W - 118, y + 4, &dt_font_body, C->text, DT_RIGHT, b);
+        }
         db_str(b, d, lim);
         txt(DT_W - 14, y, &dt_font_big, d < -(float)lim ? C->warn : C->text, DT_RIGHT, b);
         dt_hline(0, y + 26, DT_W, 1, C->rule);

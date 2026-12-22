@@ -192,13 +192,13 @@ static void draw_cable(void)
         txt(DT_W - 14 - ww - 6, HERO_R2, &dt_font_big, cab_color(lh), DT_RIGHT, b);
     }
 
-    /* the loss across the range: its edges and the other tables' bands, low to high */
+    /* the loss across the range: its edges, the other tables' bands, L1 and R1, low to high */
     uint64_t fr[2 + NCHAN], lo = freq_at(2), hi = freq_at(sweep_cfg.points - 3);   /* 5 whole points to average */
     int nr = 0;
     fr[nr++] = lo;
-    for (int i = 0; i < NCHAN; i++) {
-        uint64_t f = (uint64_t)cab_band_mhz(i) * MHZ;
-        if (i == hb || !(fit >> i & 1) || f <= lo || f >= hi || nr >= 4) continue;   /* at most 3 bands: room for the length */
+    for (int i = 0; i < NCHAN + 2; i++) {        /* then Lowband 1 and Raceband 1, by their frequency (ch58) */
+        uint64_t f = (uint64_t)(i < NCHAN ? cab_band_mhz(i) : i == NCHAN ? ch58[5][0] : ch58[4][0]) * MHZ;
+        if (i == hb || (i < NCHAN && !(fit >> i & 1)) || f <= lo || f >= hi || nr >= 4) continue;   /* at most 3: room for the length */
         int k = nr++;
         while (k > 1 && fr[k - 1] > f) { fr[k] = fr[k - 1]; k--; }
         fr[k] = f;
