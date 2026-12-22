@@ -68,14 +68,14 @@ Elke standaard bewaakt een ander soort meting:
 | Standaard | Bewaakt | Als hij slecht is |
 |---|---|---|
 | **LOAD** | kleine reflecties: een goede antenne, SWR | de SWR van een goede antenne klopt niet |
-| **OPEN + SHORT** | grote reflecties: kabels, pigtails, PIG | Cable loss zegt **Far end loaded**, lengtes worden **negatief**, \|Γ\| boven 1 |
+| **OPEN + SHORT** | grote reflecties: kabels, pigtails, PIG | Cable loss zegt **Far end loaded** of het verlies klopt niet, \|Γ\| boven 1 |
 
-Een versleten of goedkope SHORT werkt vaak nog op 1-2 GHz maar niet op 5-6 GHz: een pin die net niet goed contact maakt werkt als een minuscule condensator, en die telt zwaarder bij hogere frequenties. Antenna Check ziet er dan nog geloofwaardig uit, terwijl Cable loss faalt. Precies dit vonden we op een echt apparaat: OPEN en SHORT lagen op 5,9 GHz maar 14-40° uit elkaar in plaats van 180°, en ook de originele firmware toonde een negatieve kabellengte.
+Een versleten of goedkope SHORT werkt vaak nog op 1-2 GHz maar niet op 5-6 GHz: een pin die net niet goed contact maakt werkt als een minuscule condensator, en die telt zwaarder bij hogere frequenties. Antenna Check ziet er dan nog geloofwaardig uit, terwijl Cable loss faalt. Precies dit vonden we op een echt apparaat: OPEN en SHORT lagen op 5,9 GHz maar 14-40° uit elkaar in plaats van 180°.
 
 **Zo herken je een slechte set:**
 - De statusbalk toont **CAL BAD** meteen na een verse kalibratie, met een opgewarmde VNA.
 - De wizard zegt **OPEN and SHORT match**, of *(nieuw)* **SHORT bad > 5.7 GHz** (of een stuk zoals 5.3-6.0 GHz). Hij controleert elk punt: goede onderdelen houden de bronaanpassing |e11| onder 0,6; een falende SHORT duwt die ver omhoog. **REDO SHORT** meet de SHORT opnieuw, **IGNORE** houdt de kalibratie.
-- Een open kabel of pigtail (niets op het eind) geeft Far end loaded of een negatieve lengte.
+- Een open kabel of pigtail (niets op het eind) geeft Far end loaded. Controleer eerst de connector: een pigtail die niet goed vastzit op PORT 1 geeft dezelfde melding.
 - Zonder VNA: een multimeter tussen pin en huis meet **0 Ω** op de SHORT, niets op de OPEN en ongeveer **50 Ω** op de LOAD.
 
 **Aanbevolen: Zeenko ZKBC08SM** (3,5 mm male kalibratieset). Zeenko maakt ook de ZN-406 / LiteVNA 64.
@@ -94,6 +94,10 @@ config save
 ```
 
 Volgorde: open C0 C1 C2 C3 (fF, 1e-27 F/Hz, 1e-36 F/Hz², 1e-45 F/Hz³) en delay (ps); short L0-L3 (pH …) en delay; load R (Ω), L (pH), delay; thru delay (ps). Dezelfde velden staan in het AetherVNA-menu onder CALIBRATE → CAL KIT; opslaan met CONFIG → SAVE CONFIG. Kalibreer daarna opnieuw.
+
+**Snelle controle van je hele opstelling:** zet een pigtail met bekende lengte op PORT 1, niets op het andere eind, en open Cable loss. Een goede pigtail van 30 cm toont OPEN END, ongeveer 30 cm en ongeveer 0,6 dB op 5,8 GHz. De lengte controleert de fase, een rustig verlies over het bereik controleert de kalibratie.
+
+> **Kom je van v0.7.1 of ouder: kalibreer elk bereik opnieuw.** Die versies sloegen de fase gespiegeld op: Cable loss gaf geen lengte op 4.90-6.30 GHz (*Too long for this range*), PIG werkte daar niet, en +j en -j waren verwisseld. Een negatieve kabellengte in de AetherVNA-schermen kwam hierdoor, niet door de kalibratieset. SWR had er nauwelijks last van. Vanaf v0.7.2 worden de oude kalibraties geweigerd.
 
 **Goede gewoontes:** laat de VNA 15 minuten opwarmen voor je kalibreert (CAL OLD verschijnt als de temperatuur verschoven is). Draai elke connector aan tot hij stopt. Kalibreer het bereik waarop je meet.
 

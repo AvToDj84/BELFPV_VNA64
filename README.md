@@ -19,7 +19,9 @@ Firmware for the **LiteVNA 64** (Zeenko ZN-406, HW 64-0.3.2) for FPV antenna, ca
 
 Screens from the host simulator, with artificial antenna data. Ukrainian screens: [docs/screens/uk](docs/screens/uk).
 
-> **Calibration kit:** most "wrong readings" are a bad calibration standard, not the VNA. A SHORT that fails at 5-6 GHz makes Cable loss say *Far end loaded* and lengths come out negative, while Antenna Check still looks fine. We recommend a kit with a published kit definition, such as the **Zeenko ZKBC08SM** (3.5 mm male), and entering its definition once. Why and how: [manual, section 3](docs/FPV-manual.md#the-calibration-kit-why-it-matters-read-this) · [handleiding](docs/FPV-handleiding.md#de-kalibratieset-waarom-die-zo-belangrijk-is-lees-dit) · [інструкція](docs/FPV-manual-uk.md).
+> **Coming from v0.7.1 or older: calibrate every range again.** Those versions stored the phase mirrored (no cable length or PIG at 4.90-6.30 GHz, +j and -j swapped); v0.7.2 fixes it and refuses the old calibrations.
+
+> **Calibration kit:** most "wrong readings" are a bad calibration standard, not the VNA. A SHORT that fails at 5-6 GHz makes Cable loss say *Far end loaded*, while Antenna Check still looks fine. We recommend a kit with a published kit definition, such as the **Zeenko ZKBC08SM** (3.5 mm male), and entering its definition once. Why and how: [manual, section 3](docs/FPV-manual.md#the-calibration-kit-why-it-matters-read-this) · [handleiding](docs/FPV-handleiding.md#de-kalibratieset-waarom-die-zo-belangrijk-is-lees-dit) · [інструкція](docs/FPV-manual-uk.md).
 
 > **Status:** the features below were tested in a host simulator, not yet on the device. **No warranty. Flash at your own risk.** The warnings of the original README below apply too.
 

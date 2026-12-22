@@ -66,14 +66,14 @@ Each standard guards a different kind of reading:
 | Standard | Guards | When it is bad |
 |---|---|---|
 | **LOAD** | small reflections: a good antenna, SWR | the SWR of a good antenna is wrong |
-| **OPEN + SHORT** | large reflections: cables, pigtails, PIG | Cable loss says **Far end loaded**, lengths come out **negative**, \|Γ\| over 1 |
+| **OPEN + SHORT** | large reflections: cables, pigtails, PIG | Cable loss says **Far end loaded** or the loss is wrong, \|Γ\| over 1 |
 
-A worn or cheap SHORT often still works at 1-2 GHz but not at 5-6 GHz: a pin that barely touches acts like a tiny capacitor, which matters more at higher frequencies. Antenna Check then still looks believable while Cable loss fails. We found exactly this on a real unit: OPEN and SHORT were only 14-40° apart at 5.9 GHz instead of 180°, and the stock firmware showed a negative cable length as well.
+A worn or cheap SHORT often still works at 1-2 GHz but not at 5-6 GHz: a pin that barely touches acts like a tiny capacitor, which matters more at higher frequencies. Antenna Check then still looks believable while Cable loss fails. We found exactly this on a real unit: OPEN and SHORT were only 14-40° apart at 5.9 GHz instead of 180°.
 
 **How to spot a bad kit:**
 - The status bar shows **CAL BAD** right after a fresh calibration, with the VNA warmed up.
 - The wizard says **OPEN and SHORT match**, or *(new)* **SHORT bad > 5.7 GHz** (or a range such as 5.3-6.0 GHz). It checks every point: good parts keep the solved source match |e11| under 0.6; a failing SHORT pushes it far above. **REDO SHORT** measures the SHORT again, **IGNORE** keeps the calibration.
-- An open cable or pigtail (nothing on the far end) gives Far end loaded or a negative length.
+- An open cable or pigtail (nothing on the far end) gives Far end loaded. Check the connector first: a pigtail that is not tight on PORT 1 gives the same message.
 - Without a VNA: a multimeter between pin and body reads **0 Ω** on the SHORT, nothing on the OPEN and about **50 Ω** on the LOAD.
 
 **Recommended: Zeenko ZKBC08SM** (3.5 mm male calibration kit). Zeenko also makes the ZN-406 / LiteVNA 64.
@@ -92,6 +92,10 @@ config save
 ```
 
 Order: open C0 C1 C2 C3 (fF, 1e-27 F/Hz, 1e-36 F/Hz², 1e-45 F/Hz³) and delay (ps); short L0-L3 (pH …) and delay; load R (Ω), L (pH), delay; thru delay (ps). The same fields are in the AetherVNA menu under CALIBRATE → CAL KIT; save with CONFIG → SAVE CONFIG. Then calibrate again.
+
+**Quick check of the whole setup:** put a pigtail of known length on PORT 1, nothing on its far end, and open Cable loss. A good 30 cm pigtail reads OPEN END, about 30 cm and about 0.6 dB at 5.8 GHz. The length checks the phase, a steady loss over the range checks the calibration.
+
+> **Coming from v0.7.1 or older: calibrate every range again.** Those versions stored the phase mirrored: Cable loss gave no length at 4.90-6.30 GHz (*Too long for this range*), PIG did not work there, and +j and -j were swapped. A negative cable length in the AetherVNA screens came from this, not from the calibration kit. SWR was hardly affected. From v0.7.2 the old calibrations are refused.
 
 **Good habits:** warm the VNA up for 15 minutes before calibrating (CAL OLD shows when the temperature moved). Tighten every connector until it stops. Calibrate the range you measure on.
 
