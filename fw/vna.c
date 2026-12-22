@@ -5,6 +5,7 @@
  * Written from: Silicon Labs AN619 (Si5351 registers, which the MS5351M
  * follows), the MAX2871 datasheet (19-6604), the AT32F403A reference manual,
  * and the board map measured with the probe firmware (NOTES.md).
+ * Modified 2026-12 for BELFPV_VNA64: S11 and S21 have the physical phase sign.
  *
  * Every frequency word is computed in integers so that the LO is exactly
  * IF_HZ above the stimulus in units of the shared 24 MHz TCXO; with the MCU
@@ -362,7 +363,7 @@ static cpx temp_correct(float f, cpx g)
     float d; if (!temp_comp || cal_temp_delta(&d) || f < TC_F0 || f > TC_F0 + TC_DF * (TC_N - 1)) return g;
     float x = (f - TC_F0) / TC_DF; int k = (int)x; if (k >= TC_N - 1) k = TC_N - 2; float u = x - k;
     float db = tc_db[k] + u * (tc_db[k + 1] - tc_db[k]), deg = tc_deg[k] + u * (tc_deg[k + 1] - tc_deg[k]);
-    cpx z = c_mk(-db * d * (2.30258509f / 20), -deg * d * (3.14159265f / 180));   /* undo the drift: g * e^z */
+    cpx z = c_mk(-db * d * (2.30258509f / 20), deg * d * (3.14159265f / 180));   /* undo the drift: g * e^z; tc_deg was measured before the phase sign was fixed (rev 3) */
     cpx z2 = c_mul(z, z), e = c_add(c_add(c_mk(1, 0), z), c_add(c_mk(z2.re / 2, z2.im / 2), c_mk(c_mul(z2, z).re / 6, c_mul(z2, z).im / 6)));
     return c_mul(g, e);
 }
@@ -504,7 +505,9 @@ int measure_point(int i, uint64_t f)
         aref += c_abs(z[0]);
         service();
     }
-    p->s11 = c_mk(a11.re / avg, a11.im / avg); p->s21 = c_mk(a21.re / avg, a21.im / avg);
+    /* The LO is above the stimulus in both bands, so the IF carries the stimulus phase with its sign
+     * turned: conjugate, or a cable reads a negative delay and L reads as C. */
+    p->s11 = c_mk(a11.re / avg, -a11.im / avg); p->s21 = c_mk(a21.re / avg, -a21.im / avg);
     p->ref = aref / avg; p->f_tuned = tuned; p->flags = fl;
     return 0;
 }
