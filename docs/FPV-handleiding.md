@@ -80,7 +80,7 @@ Een versleten of goedkope SHORT werkt vaak nog op 1-2 GHz maar niet op 5-6 GHz: 
 
 **Aanbevolen: Zeenko ZKBC08SM** (3,5 mm male kalibratieset). Zeenko maakt ook de ZN-406 / LiteVNA 64.
 - **Hij past:** 3,5 mm male past op de SMA-female-poorten van de VNA. 3,5 mm is de precisievorm van SMA.
-- **Hij heeft een kit-definitie** op het etiket: hoe elke standaard zich echt gedraagt. De OPEN heeft een klein beetje randcapaciteit (C0 ongeveer 38 fF, plus C1-C3), ongeveer 8° fase op 5,8 GHz. SHORT en LOAD zijn ideaal (0 ps, 50 Ω). De **THRU M-M** is een male-male adapter van 79,1 ps, zodat PORT 1 en PORT 2 direct verbonden kunnen worden voor de THRU-stap van Loss / Gain.
+- **Hij heeft een kit-definitie** op het etiket: hoe elke standaard zich echt gedraagt. De OPEN heeft een klein beetje randcapaciteit (C0 ongeveer 38 fF, plus C1-C3), ongeveer 8° fase op 5,8 GHz. SHORT en LOAD zijn ideaal (0 ps, 50 Ω). De **THRU M-M** is een male-male adapter van 79,1 ps. Die verbindt twee **vrouwelijke** uiteinden, bijvoorbeeld een kabel met een vrouwelijk uiteinde op PORT 1. Hij past niet rechtstreeks tussen PORT 1 en PORT 2, want die zitten naast elkaar: gebruik de pigtails voor de THRU-stap (hoofdstuk 8). De 79,1 ps verandert alleen de fase, niet de dB op Loss / Gain.
 - Elke set met een gepubliceerde kit-definitie is goed; een set zonder, of losse SHORT/OPEN/LOAD-dopjes, is op 5,8 GHz een gok.
 
 **Voer de kit-definitie in** (eenmalig, via de USB-console; de kalibratie-wizard gebruikt hem). Neem de getallen van het etiket van **jouw** set: elke set wordt apart gemeten.
@@ -246,6 +246,29 @@ Voor verzwakkers, filters, kabels met aan beide kanten een connector, en verster
    - een grafiek.
 3. **Ondergrens:** verlies voorbij de gemeten ondergrens (10-60 dB) leest "over … dB".
 4. "Needs the THRU step": dit bereik heeft nog geen THRU-kalibratie.
+
+### De opstelling met twee pigtails
+
+**PORT 1 → pigtail A → koppelstuk female-female → pigtail B → PORT 2**
+
+De THRU werkt als de tarraknop op een weegschaal: **alles wat tijdens de THRU tussen de poorten zit, telt als nul.** Daarna zie je alleen het verschil.
+
+| THRU gedaan met | Daarna tussen de poorten | Het scherm toont |
+|---|---|---|
+| A + koppelstuk + B | hetzelfde | ongeveer **0 dB** |
+| A + koppelstuk + B | hetzelfde + een verzwakker, filter of kabel | het verlies van dat onderdeel |
+| A + koppelstuk + B | alleen pigtail A | een "versterking": het weggehaalde verlies van koppelstuk en B |
+| alleen pigtail A | A + koppelstuk + een tweede kabel | het verlies van koppelstuk en die kabel |
+
+1. Doe de THRU met beide pigtails en het koppelstuk, alle connectoren goed vast. De lijn moet vlak op 0 dB liggen.
+2. **Test het:** 0 dB direct na de THRU vergelijkt de opstelling alleen met zichzelf. Haal koppelstuk en pigtail B weg en verbind de poorten met alleen pigtail A. Met twee pigtails van 30 cm maten wij **+0,7 dB**, vrij gelijkmatig over 4.90-6.30 GHz. Dat klopt: Cable loss geeft ongeveer 0,55 dB voor één pigtail, het koppelstuk voegt ongeveer 0,1 dB toe.
+3. Zet koppelstuk en B terug, controleer op 0 dB, maak de verbinding bij het koppelstuk los en zet je onderdeel ertussen. Laat het koppelstuk zitten als het past.
+
+**Goed om te weten:**
+- **Kabels kunnen niet versterken.** Versterking die je niet kunt verklaren betekent dat de THRU fout was. In onze test zat één slechte THRU, waarschijnlijk door een connector die niet goed vastzat, er rond 6 GHz tot 3,5 dB naast.
+- Lees het **gemiddelde**, niet één piek: kleine reflecties maken de lijn golvend. Reken op ongeveer ±0,3 dB.
+- Doe de THRU opnieuw als CAL OLD verschijnt, of als de lege opstelling meer dan 0,2 dB van nul zit.
+- **SMA of RP-SMA?** Kijk in het vrouwelijke koppelstuk: een gaatje in het midden is SMA, een pinnetje is **RP-SMA. Gebruik die niet**: de twee pinnen duwen tegen elkaar en kunnen je pigtail beschadigen.
 
 ## 9. Settings
 

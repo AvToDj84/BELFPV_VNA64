@@ -78,7 +78,7 @@ A worn or cheap SHORT often still works at 1-2 GHz but not at 5-6 GHz: a pin tha
 
 **Recommended: Zeenko ZKBC08SM** (3.5 mm male calibration kit). Zeenko also makes the ZN-406 / LiteVNA 64.
 - **It fits:** 3.5 mm male mates with the SMA female ports of the VNA. 3.5 mm is the precision form of SMA.
-- **It comes with a kit definition** on its label: how each standard really behaves. The OPEN has a little fringing capacitance (C0 about 38 fF, plus C1-C3), about 8° of phase at 5.8 GHz. The SHORT and LOAD are ideal (0 ps, 50 Ω). The **THRU M-M** is a male-male adapter of 79.1 ps, so PORT 1 and PORT 2 can be joined directly for the Loss / Gain THRU step.
+- **It comes with a kit definition** on its label: how each standard really behaves. The OPEN has a little fringing capacitance (C0 about 38 fF, plus C1-C3), about 8° of phase at 5.8 GHz. The SHORT and LOAD are ideal (0 ps, 50 Ω). The **THRU M-M** is a male-male adapter of 79.1 ps. It joins two **female** ends, for example a cable with a female end to PORT 1. It does not fit straight between PORT 1 and PORT 2, which sit side by side: use the pigtails for the THRU step (section 8). The 79.1 ps only changes the phase, not the dB on Loss / Gain.
 - Any kit with a published definition is fine; a kit without one, or a loose SHORT/OPEN/LOAD set, is a gamble at 5.8 GHz.
 
 **Enter the kit definition** (once, over the USB console; the calibration wizard uses it). Take the numbers from the label of **your** kit: each kit is measured on its own.
@@ -244,6 +244,29 @@ For attenuators, filters, cables with connectors on both ends, and amplifiers.
    - a graph.
 3. **Floor:** losses beyond the measured floor (10-60 dB) read "over … dB".
 4. "Needs the THRU step": this range has no THRU calibration yet.
+
+### The setup with two pigtails
+
+**PORT 1 → pigtail A → female-female coupler → pigtail B → PORT 2**
+
+The THRU works like the tare key on a scale: **whatever sits between the ports during THRU counts as zero.** After that you only see the difference.
+
+| THRU done with | Then between the ports | The screen shows |
+|---|---|---|
+| A + coupler + B | the same | about **0 dB** |
+| A + coupler + B | the same + an attenuator, filter or cable | the loss of that part |
+| A + coupler + B | only pigtail A | a "gain": the loss of the coupler and B, taken away |
+| only pigtail A | A + coupler + a second cable | the loss of the coupler and that cable |
+
+1. Do THRU with both pigtails and the coupler, every connector tight. The line must be flat at 0 dB.
+2. **Test it:** 0 dB right after THRU only compares the setup with itself. Take off the coupler and pigtail B and join the ports with pigtail A alone. With two 30 cm pigtails we measured **+0.7 dB**, fairly even over 4.90-6.30 GHz. That is right: Cable loss gives about 0.55 dB for one pigtail, the coupler adds about 0.1 dB.
+3. Put the coupler and B back, check for 0 dB, then open the joint at the coupler and put your part in. Leave the coupler in if it fits.
+
+**Good to know:**
+- **Cables cannot amplify.** Gain you cannot explain means the THRU was wrong. In our test one bad THRU, most likely a connector that was not tight, was up to 3.5 dB off near 6 GHz.
+- Read the **mean**, not one peak: small reflections make the line wavy. Count on about ±0.3 dB.
+- Do THRU again when CAL OLD shows, or when the empty setup is more than 0.2 dB off zero.
+- **SMA or RP-SMA?** Look into the female coupler: a hole in the middle is SMA, a pin is **RP-SMA. Do not use that one**: the two pins push against each other and can damage your pigtail.
 
 ## 9. Settings
 
