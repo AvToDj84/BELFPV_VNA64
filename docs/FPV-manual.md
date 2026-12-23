@@ -202,7 +202,22 @@ A quick check of your calibration: a good open cable shows **OPEN END**, about i
 
 ### Test an adapter or pigtail
 
-Put it on PORT 1, leave the far end open and look at **every** line, not only 5.8 GHz: a bad part often fails on a piece of the band. A cheap 8 cm adapter we tested was fine at 4.91 GHz (0.3 dB) but lost 1.4 dB at 5.36, **2.9 dB at 5.66** (about half the power) and 1.8 dB at 5.8 GHz. A good short adapter stays under about 0.3 dB everywhere. First tighten the connector and measure again: a loose one looks the same.
+Put it on PORT 1, leave the far end open and look at **every** line, not only 5.8 GHz: a bad part often fails on a piece of the band. A cheap, short SMA to RP-SMA adapter we tested was fine on 2.4 GHz (0.13 dB) and at 4.91 GHz (0.3 dB) but lost 1.4 dB at 5.36, **2.9 dB at 5.66** (about half the power) and 1.8 dB at 5.8 GHz. A good short adapter stays under about 0.3 dB everywhere. First tighten the connector and measure again: a loose one looks the same.
+
+**Check the length too.** That adapter read 1 cm on 2.4 GHz, which fits, but **8 cm** on 4.90-6.30 GHz. The signal rings inside it near 5.6 GHz, and the VNA takes that delay for length. A length that does not fit the part in your hand, or that changes with the range, means a bad part or a bad contact.
+
+**What fits on what: SMA and RP-SMA.** The threads are the same, only the pin and the hole are swapped. So parts screw together that must not:
+
+| Connector | Outside | Middle | Fits on |
+|---|---|---|---|
+| SMA male | nut | **pin** | SMA female (PORT 1, PORT 2) |
+| SMA female | thread | **hole** | SMA male |
+| RP-SMA male | nut | **hole** | RP-SMA female |
+| RP-SMA female | thread | **pin** | RP-SMA male |
+
+- **Pin against pin** (SMA male on RP-SMA female): never. It can damage both parts, your calibration kit included.
+- **Hole against hole** (RP-SMA male on SMA female): no contact. A good antenna then reads a very high SWR, and a transmitter on it can be damaged.
+- The SMA calibration kit does not work on an RP-SMA end. Calibrate on PORT 1 and use PIG if you need to.
 
 An adapter can be taken off with PIG too, alone or together with a pigtail. PIG does not repair a bad one: it takes off length and an even loss, not reflections or a dip.
 

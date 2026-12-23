@@ -204,7 +204,22 @@ Snelle controle van je kalibratie: een goede open kabel toont **OPEN END**, onge
 
 ### Een koppelstuk of pigtail testen
 
-Zet het op PORT 1, laat het verre eind open en kijk naar **elke** regel, niet alleen naar 5,8 GHz: een slecht onderdeel faalt vaak maar op een stuk van de band. Een goedkoop koppelstuk van 8 cm dat wij testten was goed op 4,91 GHz (0,3 dB), maar verloor 1,4 dB op 5,36, **2,9 dB op 5,66** (ongeveer de helft van het vermogen) en 1,8 dB op 5,8 GHz. Een goed kort koppelstuk blijft overal onder ongeveer 0,3 dB. Draai eerst de connector goed vast en meet opnieuw: een losse connector ziet er hetzelfde uit.
+Zet het op PORT 1, laat het verre eind open en kijk naar **elke** regel, niet alleen naar 5,8 GHz: een slecht onderdeel faalt vaak maar op een stuk van de band. Een goedkoop, kort koppelstuk van SMA naar RP-SMA dat wij testten was goed op 2,4 GHz (0,13 dB) en op 4,91 GHz (0,3 dB), maar verloor 1,4 dB op 5,36, **2,9 dB op 5,66** (ongeveer de helft van het vermogen) en 1,8 dB op 5,8 GHz. Een goed kort koppelstuk blijft overal onder ongeveer 0,3 dB. Draai eerst de connector goed vast en meet opnieuw: een losse connector ziet er hetzelfde uit.
+
+**Kijk ook naar de lengte.** Dat koppelstuk gaf 1 cm op 2,4 GHz, en dat past, maar **8 cm** op 4.90-6.30 GHz. Rond 5,6 GHz zingt het signaal erin rond, en de VNA ziet die vertraging aan voor lengte. Een lengte die niet past bij wat je in je hand hebt, of die verandert met het bereik, wijst op een slecht onderdeel of slecht contact.
+
+**Wat past op wat: SMA en RP-SMA.** De schroefdraad is gelijk, alleen de pin en het gaatje zijn omgewisseld. Je kunt dus delen op elkaar schroeven die niet bij elkaar horen:
+
+| Connector | Buitenkant | Midden | Past op |
+|---|---|---|---|
+| SMA male | draaimoer | **pin** | SMA female (PORT 1, PORT 2) |
+| SMA female | schroefdraad | **gaatje** | SMA male |
+| RP-SMA male | draaimoer | **gaatje** | RP-SMA female |
+| RP-SMA female | schroefdraad | **pin** | RP-SMA male |
+
+- **Pin tegen pin** (SMA male op RP-SMA female): nooit doen. Beide delen kunnen beschadigen, ook je kalibratieset.
+- **Gaatje tegen gaatje** (RP-SMA male op SMA female): geen contact. Een goede antenne toont dan een heel hoge SWR, en een zender die erop zit kan beschadigen.
+- De SMA-kalibratieset werkt niet op een RP-SMA-uiteinde. Kalibreer op PORT 1 en gebruik zo nodig PIG.
 
 Ook een koppelstuk kun je met PIG wegrekenen, alleen of samen met een pigtail. PIG repareert geen slecht koppelstuk: het haalt lengte en een gelijkmatig verlies weg, geen terugkaatsing en geen kuil.
 
